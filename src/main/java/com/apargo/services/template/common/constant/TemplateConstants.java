@@ -85,6 +85,9 @@ public final class TemplateConstants {
         private ErrorMessages() {
         }
 
+        public static final String SYNC_BUSY =
+                "Too many template syncs are running; try again in a minute";
+
         public static final String VALIDATION_FAILED = "Request has invalid fields";
         public static final String INVALID_HEADERS = "Invalid header %s";
         public static final String HEADER_PROBLEM = "'%s' %s";

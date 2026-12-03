@@ -441,7 +441,12 @@ public class TemplateController {
     @Operation(summary = "Sync templates from Meta",
             description = "Starts a background reconciliation of this WABA's templates from Meta. "
                     + "Returns 202 immediately with {jobId, statusUrl}; the template list shows the outcome.")
-    @ApiResponse(responseCode = "202", description = "Sync accepted and running in the background")
+    @ApiResponses({
+            @ApiResponse(responseCode = "202", description = "Sync accepted and running in the background. "
+                    + "A sync of the same project and WABA already queued or running is joined, not repeated."),
+            @ApiResponse(responseCode = "503", description = "TEMPLATE_SYNC_BUSY: every sync thread is busy "
+                    + "and the queue is full; try again shortly")
+    })
     public ResponseEntity<ApiEnvelope<SyncAcceptedResponseDto>> sync(
             @Parameter(description = "Organization identifier", example = "55", required = true)
             @RequestHeader(ApiHeaders.ORG_ID) @NotNull @Positive Long organizationId,

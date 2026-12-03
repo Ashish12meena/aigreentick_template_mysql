@@ -185,6 +185,14 @@ media-sync:
   keep-alive-seconds: ${MEDIA_SYNC_KEEP_ALIVE_SECONDS:60}
   await-termination-seconds: ${MEDIA_SYNC_AWAIT_TERMINATION_SECONDS:30}
   thread-name-prefix: ${MEDIA_SYNC_THREAD_NAME_PREFIX:media-sync-}
+  # The sync jobs run on their own pool; the pool above is for their downloads only.
+  sync-pool-size: ${TEMPLATE_SYNC_POOL_SIZE:4}
+  sync-queue-capacity: ${TEMPLATE_SYNC_QUEUE_CAPACITY:50}
+  sync-thread-name-prefix: ${TEMPLATE_SYNC_THREAD_NAME_PREFIX:template-sync-}
+  download-connect-timeout: ${MEDIA_DOWNLOAD_CONNECT_TIMEOUT:PT10S}
+  download-read-timeout: ${MEDIA_DOWNLOAD_READ_TIMEOUT:PT30S}
+  download-timeout: ${MEDIA_DOWNLOAD_TIMEOUT:PT2M}
+  download-max-bytes: ${MEDIA_DOWNLOAD_MAX_BYTES:104857600}
 
 # ----------------------------------------------------------------------------
 # X-Idempotency-Key on create/send endpoints (API Standard §1)

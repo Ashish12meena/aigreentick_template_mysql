@@ -204,7 +204,9 @@ public class MediaSyncService {
             futures.add(future);
         }
 
-        // Wait for all downloads to complete
+        // Wait for all downloads to complete. Bounded: each download has its own
+        // time limit (FacebookMediaDownloadService), and nothing here runs on the
+        // pool this thread belongs to (templateSyncExecutor), so it cannot deadlock.
         CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 
         // Collect successful results, filter out nulls (failed downloads)

@@ -10,12 +10,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,7 +38,9 @@ import com.apargo.services.template.domain.service.TemplateCommandService;
 import com.apargo.services.template.domain.service.TemplateQueryService;
 
 import com.apargo.services.template.common.constant.MetaGraph;
+import com.apargo.services.template.common.constant.TemplateConstants;
 import com.apargo.services.template.common.exception.ExternalServiceException;
+import com.apargo.services.template.common.exception.TemplateSyncBusyException;
 import com.apargo.services.template.common.util.helper.FacebookJsonMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -62,8 +65,15 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
     private final TemplateCommandService commandService;
     private final TemplateSyncMapper syncMapper;
     private final MediaSyncService mediaSyncService;
-    private final Executor mediaSyncExecutor;
+    private final Executor syncExecutor;
     private final TemplateAuditEvents audit;
+
+    /**
+     * {@code projectId:wabaId} of every sync queued or running. A second request for the same
+     * pair joins the running sync instead of starting another copy of the same work. Bounded by
+     * the sync pool and its queue; an entry is removed when its sync ends, however it ends.
+     */
+    private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
 
     public SyncTemplateFromFacebookUseCaseImpl(
             WabaCredentialPort accountClient,
@@ -72,7 +82,7 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
             TemplateCommandService commandService,
             TemplateSyncMapper syncMapper,
             MediaSyncService mediaSyncService,
-            @Qualifier(MediaSyncThreadPoolConfig.MEDIA_SYNC_EXECUTOR) Executor mediaSyncExecutor,
+            @Qualifier(MediaSyncThreadPoolConfig.TEMPLATE_SYNC_EXECUTOR) Executor syncExecutor,
             TemplateAuditEvents audit) {
 
         this.accountClient = accountClient;
@@ -81,7 +91,7 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
         this.commandService = commandService;
         this.syncMapper = syncMapper;
         this.mediaSyncService = mediaSyncService;
-        this.mediaSyncExecutor = mediaSyncExecutor;
+        this.syncExecutor = syncExecutor;
         this.audit = audit;
     }
 
@@ -96,15 +106,29 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
     }
 
     public TemplateSyncStats execute(Long projectId, Long organizationId, String wabaId) {
+        String key = projectId + ":" + wabaId;
+        if (!inFlight.add(key)) {
+            log.info("Sync already queued or running for projectId={} wabaId={}; this request joins it",
+                    projectId, wabaId);
+            return TemplateSyncStats.started();
+        }
+
         log.info("Sync requested — firing async background job. projectId={} wabaId={}",
                 projectId, wabaId);
-
-        CompletableFuture.runAsync(
-                () -> runSync(projectId, organizationId, wabaId),
-                mediaSyncExecutor).exceptionally(ex -> {
-                    log.error("Background sync failed. projectId={} wabaId={}", projectId, wabaId, ex);
-                    return null;
-                });
+        try {
+            syncExecutor.execute(() -> {
+                try {
+                    runSync(projectId, organizationId, wabaId);
+                } finally {
+                    inFlight.remove(key);
+                }
+            });
+        } catch (TaskRejectedException ex) {
+            inFlight.remove(key);
+            log.warn("Sync refused: every sync thread is busy and the queue is full. projectId={} wabaId={}",
+                    projectId, wabaId);
+            throw new TemplateSyncBusyException(TemplateConstants.ErrorMessages.SYNC_BUSY, ex);
+        }
 
         return TemplateSyncStats.started();
     }

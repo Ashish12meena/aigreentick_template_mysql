@@ -29,6 +29,28 @@ Keep `architecture.md`, `rules.md` and `prd.md` consistent in the same change.
 
 ## Change log
 
+### 2026-12-03 — Template sync can no longer get stuck (heap audit F1–F3, F5)
+- Audit: `heap-memory-audit-2026-12-03.md`. Was K18 and K19.
+- **Sync jobs run on their own pool**, `templateSyncExecutor` (`media-sync.sync-pool-size` 4,
+  `sync-queue-capacity` 50). `mediaSyncExecutor` now runs only the downloads. Before, a sync and
+  its downloads shared one pool and the sync blocked on them: 15 syncs at once filled the pool
+  with syncs waiting for downloads queued behind themselves, and it stayed stuck until restart.
+- **Duplicate syncs join the running one.** A second `POST /sync` for the same project and WABA
+  while one is queued or running gets the same 202 and starts nothing. The guard is per JVM.
+- **Full sync pool → 503 `TEMPLATE_SYNC_BUSY`** (new `ErrorCode`), instead of `CallerRunsPolicy`
+  running a minutes-long sync on the request thread.
+- **Every media download is bounded:** `media-sync.download-connect-timeout` 10 s,
+  `download-read-timeout` 30 s, `download-timeout` 2 min in total, `download-max-bytes` 100 MB.
+  It was `URL.openStream()` with no timeout, so a stalled CDN socket held two threads forever.
+  A download that fails or exceeds a limit is skipped like any failed download (the template
+  keeps its Facebook URL).
+- **No temp file is left behind** when a download fails or a header upload's `transferTo` fails.
+- `FacebookMediaDownloadService` gets its limits as the application record `MediaDownloadLimits`
+  (built in `MediaSyncThreadPoolConfig`), so no new layering exception (K13).
+- Tests: `FacebookMediaDownloadServiceTest` (local HTTP server: stalled, trickling, oversized
+  and failed responses), `SyncTemplateConcurrencyTest` (duplicate guard, release after failure,
+  503 when full, syncs waiting on downloads always finish).
+
 ### 2026-09-27 — Hard-coded values centralized (no behaviour change)
 - New constant classes in `common/constant`: `AuditConstants` (module, entity
   types, field / metadata names, audit-only error codes and messages, text
@@ -387,7 +409,7 @@ filters). Contract changes for consumers:
 | K17 | The list path is `/my-templates`; a standard REST collection read would be `GET /api/v1/templates`. Not required by the API Standard; left unchanged. | `ApiPaths.TEMPLATE_LIST` |
 | K11 | The reference SQL sits in `db/migration/` and begins with `drop schema`; if Flyway is ever added it would run automatically. | same |
 | K12 | `application-dev.yaml` datasource default points at `apargo_wa_messaging` (another service's schema). Kept as-is by decision. | `application-dev.yaml` |
-| K13 | Layering exceptions (do not add more): `application` imports `api.request` DTOs (commands wrap `BaseTemplateRequestDto`; validators, `WhatsappTemplateMapper`, `TemplateSyncMapper` read request DTOs; `SyncTemplateRequest` lives in `api.request`); media use case and `FacebookMediaUploadPort` return `api.response.media` types; `application` imports `infrastructure` (`MediaSyncThreadPoolConfig.MEDIA_SYNC_EXECUTOR`, `MediaServiceProperties`); `infrastructure` imports `api` (`ApiEnvelope` in `InternalApiAuthFilter`, media DTOs in `FacebookTemplateAdapter`). Template Library follows the same `application` → `api.request` exception: `SystemTemplatePayload`, `SaveSystemTemplateCommand` and `SystemTemplateDetailResult` reuse `BaseTemplateRequestDto` / `WhatsappTemplateVariablesRequestDto` so the stored and returned shape is exactly the create request. | various |
+| K13 | Layering exceptions (do not add more): `application` imports `api.request` DTOs (commands wrap `BaseTemplateRequestDto`; validators, `WhatsappTemplateMapper`, `TemplateSyncMapper` read request DTOs; `SyncTemplateRequest` lives in `api.request`); media use case and `FacebookMediaUploadPort` return `api.response.media` types; `application` imports `infrastructure` (`MediaSyncThreadPoolConfig.MEDIA_SYNC_EXECUTOR` / `TEMPLATE_SYNC_EXECUTOR`, `MediaServiceProperties`); `infrastructure` imports `api` (`ApiEnvelope` in `InternalApiAuthFilter`, media DTOs in `FacebookTemplateAdapter`). Template Library follows the same `application` → `api.request` exception: `SystemTemplatePayload`, `SaveSystemTemplateCommand` and `SystemTemplateDetailResult` reuse `BaseTemplateRequestDto` / `WhatsappTemplateVariablesRequestDto` so the stored and returned shape is exactly the create request. | various |
 | K15 | `WhatsappTemplateVariablesRequestDto.labelValue` allows 500 chars (`@Size(max = 500)`) but the column is `length = 255`; a 256–500 char value passes validation and then fails at insert. | `WhatsappTemplateVariablesRequestDto`, `WhatsappTemplateVariable` |
 | K14 | Only test is `contextLoads`; no unit or integration tests for use cases, validators or adapters. | `src/test` |
 

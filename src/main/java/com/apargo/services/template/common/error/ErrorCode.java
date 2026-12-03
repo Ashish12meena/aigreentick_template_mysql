@@ -64,6 +64,8 @@ public enum ErrorCode {
     WABA_CREDENTIALS_UNAVAILABLE(HttpStatus.BAD_GATEWAY),
     /** Meta or storage-service failed the media upload. */
     MEDIA_UPLOAD_FAILED(HttpStatus.BAD_GATEWAY),
+    /** Every template-sync thread is busy and the queue is full; try again shortly. */
+    TEMPLATE_SYNC_BUSY(HttpStatus.SERVICE_UNAVAILABLE),
     /** A create/send request arrived without a usable X-Idempotency-Key. Same code as storage-service. */
     IDEMPOTENCY_KEY_REQUIRED(HttpStatus.BAD_REQUEST),
     /** A request with this idempotency key is still being processed. */

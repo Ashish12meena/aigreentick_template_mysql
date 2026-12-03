@@ -107,7 +107,15 @@ public class WhatsappTemplateMediaUseCaseImpl implements WhatsappTemplateMediaUs
 
     private File convertMultipartToFile(MultipartFile file) throws IOException {
         File convFile = File.createTempFile("upload_", Objects.requireNonNull(file.getOriginalFilename()));
-        file.transferTo(convFile);
+        try {
+            file.transferTo(convFile);
+        } catch (IOException | RuntimeException e) {
+            // The caller's finally only sees a file this method returned.
+            if (!convFile.delete()) {
+                log.warn("Failed to delete temp file: {}", convFile.getAbsolutePath());
+            }
+            throw e;
+        }
         return convFile;
     }
 }
