@@ -40,6 +40,4 @@ public class TemplateResult {
     private Boolean clickTracking;
     /** Doc 84: the template's click-tracking short links. Null when not loaded. */
     private List<ShortLinkResult> shortLinks;
-    /** Doc 84: short links the caller may now delete (draft update / delete). Null when none. */
-    private List<String> releasedShortLinkIds;
 }

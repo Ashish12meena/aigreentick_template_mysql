@@ -95,9 +95,8 @@ public class UpdateDraftTemplateUseCaseImpl implements UpdateDraftTemplateUseCas
             newVariables.forEach(existing::addVariable);
         }
 
-        // Step 5b: Short links (doc 84). Links the draft no longer uses are released: the builder
-        // may delete them, since a draft was never sent.
-        List<String> released = shortLinks.replaceOnDraft(existing, command.getShortLinks(), commandService::flush);
+        // Step 5b: Short links (doc 84): the draft's links become the requested ones.
+        shortLinks.replaceOnDraft(existing, command.getShortLinks(), commandService::flush);
 
         // Step 6: Save
         WhatsappTemplate saved = commandService.save(existing);
@@ -114,7 +113,6 @@ public class UpdateDraftTemplateUseCaseImpl implements UpdateDraftTemplateUseCas
         List<ShortLinkResult> links = ShortLinkResult.listOf(saved.getShortLinks());
         result.setClickTracking(!links.isEmpty());
         result.setShortLinks(links);
-        result.setReleasedShortLinkIds(released.isEmpty() ? null : released);
         return result;
     }
 }

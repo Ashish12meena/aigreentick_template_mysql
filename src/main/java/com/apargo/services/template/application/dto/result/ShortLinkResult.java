@@ -11,9 +11,9 @@ import com.apargo.services.template.domain.model.WhatsappTemplateShortLink;
  * @param cardIndex   -1 for a top-level button, else the carousel card's position
  * @param buttonIndex the button's index, as Meta addresses it at send time
  * @param shortLinkId the short-link service's link id (UUID)
- * @param shortCode   the {@code <code>} in {@code /s/<code>/{{1}}}
+ * @param originalUrl where the short link redirects; display only
  */
-public record ShortLinkResult(int cardIndex, int buttonIndex, String shortLinkId, String shortCode) {
+public record ShortLinkResult(int cardIndex, int buttonIndex, String shortLinkId, String originalUrl) {
 
     private static final Comparator<ShortLinkResult> ORDER =
             Comparator.comparingInt(ShortLinkResult::cardIndex).thenComparingInt(ShortLinkResult::buttonIndex);
@@ -23,7 +23,7 @@ public record ShortLinkResult(int cardIndex, int buttonIndex, String shortLinkId
                 row.getCardIndex() == null ? -1 : row.getCardIndex(),
                 row.getButtonIndex(),
                 row.getShortLinkId(),
-                row.getShortCode());
+                row.getOriginalUrl());
     }
 
     /** Rows as results, card then button order. Never null. */

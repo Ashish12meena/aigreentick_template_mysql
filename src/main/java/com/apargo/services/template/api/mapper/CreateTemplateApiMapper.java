@@ -77,7 +77,6 @@ public class CreateTemplateApiMapper {
                 .errorPayload(result.getErrorPayload())
                 .clickTracking(result.getClickTracking())
                 .shortLinks(ShortLinkResponseDto.listOf(result.getShortLinks()))
-                .releasedShortLinkIds(result.getReleasedShortLinkIds())
                 .build();
     }
 }

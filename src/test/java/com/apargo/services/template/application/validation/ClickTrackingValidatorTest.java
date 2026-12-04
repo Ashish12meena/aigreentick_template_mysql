@@ -23,21 +23,22 @@ import com.apargo.services.template.domain.enums.ButtonType;
 import com.apargo.services.template.domain.enums.ComponentType;
 import com.apargo.services.template.domain.enums.TemplateCategory;
 import com.apargo.services.template.domain.enums.VariableComponentType;
-import com.apargo.services.template.infrastructure.config.properties.ClickTrackingProperties;
 
-/** Doc 84 §4.2: shortLinks[] must name tracked URL buttons that really use the short link. */
+/** Doc 84: shortLinks[] must name URL buttons whose url ends with /s/<code>/{{1}}. */
 class ClickTrackingValidatorTest {
 
     private static final String LINK = "5b0c1f1e-2c1d-4a43-9d0e-0c6f3b1f2a10";
     private static final String OTHER_LINK = "6c1d2f2f-3d2e-4b54-8e1f-1d7a4c2a3b21";
-    private static final String BASE = "https://go.example.com";
+    private static final String BASE = "http://146.88.24.123:5004";
+    private static final String TARGET = "https://shop.example.com/diwali";
 
-    private final ClickTrackingValidator validator = new ClickTrackingValidator(properties(BASE));
+    private final ClickTrackingValidator validator = new ClickTrackingValidator();
 
     @Test
-    void aTrackedUrlButtonIsValid() {
+    void theBuildersPayloadIsValid() {
         assertThatCode(() -> validator.validate(urlButtons(BASE + "/s/2Kjvori/{{1}}"),
-                List.of(variable(-1, 0, "tracking_value_0", "ORD123")), List.of(link(-1, 0, LINK, "2Kjvori"))))
+                List.of(variable(-1, 0, "tracking_value", "ORD123?clicked_by=919999999999")),
+                List.of(link(-1, 0, LINK, TARGET))))
                 .doesNotThrowAnyException();
     }
 
@@ -48,28 +49,13 @@ class ClickTrackingValidatorTest {
     }
 
     @Test
-    void theUrlMustBeTheShortLinkOnTheConfiguredBase() {
-        assertThat(codes(urlButtons("https://evil.example.com/s/2Kjvori/{{1}}"), null,
-                List.of(link(-1, 0, LINK, "2Kjvori")))).containsExactly("CLICK_LINK_URL_MISMATCH");
-        assertThat(codes(urlButtons(BASE + "/s/OTHER/{{1}}"), null,
-                List.of(link(-1, 0, LINK, "2Kjvori")))).containsExactly("CLICK_LINK_URL_MISMATCH");
-    }
-
-    @Test
-    void aTrailingSlashOnTheBaseDoesNotMatter() {
-        ClickTrackingValidator slash = new ClickTrackingValidator(properties(BASE + "/"));
-        List<Violation> violations = new ArrayList<>();
-        slash.validate(urlButtons(BASE + "/s/2Kjvori/{{1}}"), null, List.of(link(-1, 0, LINK, "2Kjvori")), violations);
-        assertThat(violations).isEmpty();
-    }
-
-    @Test
-    void withoutABaseOnlyThePathIsChecked() {
-        ClickTrackingValidator unset = new ClickTrackingValidator(properties(""));
-        List<Violation> violations = new ArrayList<>();
-        unset.validate(urlButtons("http://146.88.24.123:5004/s/2Kjvori/{{1}}"), null,
-                List.of(link(-1, 0, LINK, "2Kjvori")), violations);
-        assertThat(violations).isEmpty();
+    void theUrlMustEndInAShortLink() {
+        assertThat(codes(urlButtons("https://shop.example.com/{{1}}"), null,
+                List.of(link(-1, 0, LINK, TARGET)))).containsExactly("CLICK_LINK_URL_MISMATCH");
+        assertThat(codes(urlButtons(BASE + "/s/2Kjvori/x{{1}}"), null,
+                List.of(link(-1, 0, LINK, TARGET)))).containsExactly("CLICK_LINK_URL_MISMATCH");
+        assertThat(codes(urlButtons(BASE + "/s/2Kjvori/{{1}}"), null,
+                List.of(link(-1, 0, LINK, null)))).isEmpty();
     }
 
     @Test
@@ -106,42 +92,18 @@ class ClickTrackingValidatorTest {
     }
 
     @Test
-    void theVariableLabelMustNameTheButton() {
-        assertThat(codes(urlButtons(BASE + "/s/2Kjvori/{{1}}"),
-                List.of(variable(-1, 0, "tracking_value", "ORD123")), List.of(link(-1, 0, LINK, "2Kjvori"))))
-                .containsExactly("CLICK_LINK_LABEL");
-    }
-
-    @Test
-    void theSampleMayNotCarryAQueryString() {
-        assertThat(codes(urlButtons(BASE + "/s/2Kjvori/{{1}}"),
-                List.of(variable(-1, 0, "tracking_value_0", "ORD123?clicked_by=919999999999")),
-                List.of(link(-1, 0, LINK, "2Kjvori"))))
-                .containsExactly("CLICK_LINK_LABEL_VALUE");
-    }
-
-    @Test
     void aMediaCarouselCardButtonCanBeTracked() {
         var cardOne = card(mediaHeader(), buttons(button(ButtonType.URL, "Shop", BASE + "/s/C1/{{1}}")));
         var cardTwo = card(mediaHeader(), buttons(button(ButtonType.URL, "Shop", BASE + "/s/C2/{{1}}")));
         BaseTemplateRequestDto carousel = template(TemplateCategory.MARKETING, cardOne, cardTwo);
 
-        assertThat(codes(carousel, List.of(variable(1, 0, "tracking_value_c1_0", "SKU9")),
-                List.of(link(1, 0, LINK, "C2")))).isEmpty();
-        assertThat(codes(carousel, null, List.of(link(1, 0, LINK, "C1"))))
-                .containsExactly("CLICK_LINK_URL_MISMATCH");
+        assertThat(codes(carousel, null, List.of(link(1, 0, LINK, TARGET)))).isEmpty();
     }
 
     @Test
     void aProductCarouselCannotBeTracked() {
         assertThat(codes(template(TemplateCategory.MARKETING, productCard(), productCard()), null,
                 List.of(link(0, 0, LINK, "P1")))).containsExactly("CLICK_LINK_PRODUCT_CAROUSEL");
-    }
-
-    @Test
-    void labelsCarryTheButtonPosition() {
-        assertThat(ClickTrackingValidator.labelFor(-1, 0)).isEqualTo("tracking_value_0");
-        assertThat(ClickTrackingValidator.labelFor(2, 1)).isEqualTo("tracking_value_c2_1");
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────
@@ -153,14 +115,8 @@ class ClickTrackingValidatorTest {
         return violations.stream().map(Violation::code).toList();
     }
 
-    private static ClickTrackingProperties properties(String base) {
-        ClickTrackingProperties p = new ClickTrackingProperties();
-        p.setShortLinkBaseUrl(base);
-        return p;
-    }
-
-    private static TemplateShortLinkRequestDto link(int card, int button, String id, String code) {
-        return new TemplateShortLinkRequestDto(button, card, id, code);
+    private static TemplateShortLinkRequestDto link(int card, int button, String id, String originalUrl) {
+        return new TemplateShortLinkRequestDto(button, card, id, originalUrl);
     }
 
     private static WhatsappTemplateVariablesRequestDto variable(int card, int button, String label, String sample) {

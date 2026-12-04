@@ -11,8 +11,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 import com.apargo.services.template.api.request.TemplateShortLinkRequestDto;
 import com.apargo.services.template.common.exception.DuplicateResourceException;
@@ -139,29 +137,6 @@ class ShortLinkAttachmentServiceTest {
         assertThatCode(() -> service.ensureEditable(5L, List.of())).doesNotThrowAnyException();
     }
 
-    // ── delete ──────────────────────────────────────────────────────────────
-
-    @ParameterizedTest
-    @EnumSource(value = TemplateStatus.class, names = { "DRAFT", "FAILED", "REJECTED" })
-    void aNeverSentTemplateReleasesItsLinks(TemplateStatus status) {
-        WhatsappTemplate t = template(5L);
-        t.setStatus(status);
-        t.addShortLink(rowOn(t, -1, 0, A, "A1"));
-
-        assertThat(service.releasableOnDelete(t)).containsExactly(A);
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = TemplateStatus.class, names = { "DRAFT", "FAILED", "REJECTED" },
-            mode = EnumSource.Mode.EXCLUDE)
-    void aTemplateThatMayHaveBeenSentKeepsItsLinks(TemplateStatus status) {
-        WhatsappTemplate t = template(5L);
-        t.setStatus(status);
-        t.addShortLink(rowOn(t, -1, 0, A, "A1"));
-
-        assertThat(service.releasableOnDelete(t)).isEmpty();
-    }
-
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private static WhatsappTemplate template(Long id) {
@@ -171,13 +146,13 @@ class ShortLinkAttachmentServiceTest {
         return t;
     }
 
-    private static WhatsappTemplateShortLink rowOn(WhatsappTemplate t, int card, int button, String id, String code) {
+    private static WhatsappTemplateShortLink rowOn(WhatsappTemplate t, int card, int button, String id, String url) {
         return WhatsappTemplateShortLink.builder()
                 .template(t).projectId(101L).cardIndex(card).buttonIndex(button)
-                .shortLinkId(id).shortCode(code).build();
+                .shortLinkId(id).originalUrl(url).build();
     }
 
-    private static TemplateShortLinkRequestDto link(int card, int button, String id, String code) {
-        return new TemplateShortLinkRequestDto(button, card, id, code);
+    private static TemplateShortLinkRequestDto link(int card, int button, String id, String url) {
+        return new TemplateShortLinkRequestDto(button, card, id, url);
     }
 }

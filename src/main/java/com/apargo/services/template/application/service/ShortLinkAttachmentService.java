@@ -1,12 +1,10 @@
 package com.apargo.services.template.application.service;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -24,29 +22,20 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Attaches click-tracking short links to a template's buttons (doc 84 §4.3–4.5).
+ * Attaches click-tracking short links to a template's buttons (doc 84).
  *
  * <p>The rows live on {@link WhatsappTemplate#getShortLinks()} and are saved by cascade, in the
  * same transaction as the template itself. This class holds the rules around them:
  * <ul>
  *   <li>a link sits on one template only,</li>
  *   <li>only a DRAFT's links are ever replaced,</li>
- *   <li>a tracked template is never edited,</li>
- *   <li>a link may be deleted in the short-link service only if no message can carry it.</li>
+ *   <li>a tracked template is never edited.</li>
  * </ul>
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ShortLinkAttachmentService {
-
-    /**
-     * Statuses in which a template's links were never sent. Tracked templates are never edited
-     * (§4.4), so REJECTED here means "never approved", not "approved once, then rejected after an
-     * edit".
-     */
-    private static final Set<TemplateStatus> NEVER_SENT =
-            EnumSet.of(TemplateStatus.DRAFT, TemplateStatus.FAILED, TemplateStatus.REJECTED);
 
     private final WhatsappTemplateShortLinkRepository repository;
 
@@ -135,7 +124,7 @@ public class ShortLinkAttachmentService {
     }
 
     /**
-     * Refuses to edit a tracked template, or to turn tracking on by an edit (§4.4). Usable outside a
+     * Refuses to edit a tracked template, or to turn tracking on by an edit. Usable outside a
      * transaction.
      */
     public void ensureEditable(Long templateId, List<TemplateShortLinkRequestDto> requested) {
@@ -149,23 +138,11 @@ public class ShortLinkAttachmentService {
         }
     }
 
-    /**
-     * The links of a template that may be deleted in the short-link service when the template is
-     * deleted: all of them if it was never sent (DRAFT, FAILED, REJECTED), none otherwise, so
-     * buttons in delivered messages keep working. Call inside the delete's transaction.
-     */
-    public List<String> releasableOnDelete(WhatsappTemplate template) {
-        if (!NEVER_SENT.contains(template.getStatus()) || template.getShortLinks() == null) {
-            return List.of();
-        }
-        return template.getShortLinks().stream().map(WhatsappTemplateShortLink::getShortLinkId).toList();
-    }
-
     private static boolean sameLink(WhatsappTemplateShortLink row, TemplateShortLinkRequestDto w) {
         return row.isAt(w.card(), w.getButtonIndex())
                 && row.getShortLinkId() != null
                 && row.getShortLinkId().equalsIgnoreCase(w.getShortLinkId())
-                && Objects.equals(row.getShortCode(), w.getShortCode());
+                && Objects.equals(row.getOriginalUrl(), w.getOriginalUrl());
     }
 
     private static WhatsappTemplateShortLink row(WhatsappTemplate template, TemplateShortLinkRequestDto link) {
@@ -174,7 +151,7 @@ public class ShortLinkAttachmentService {
                 .cardIndex(link.card())
                 .buttonIndex(link.getButtonIndex())
                 .shortLinkId(link.getShortLinkId().toLowerCase(Locale.ROOT))
-                .shortCode(link.getShortCode())
+                .originalUrl(link.getOriginalUrl())
                 .build();
     }
 }

@@ -22,7 +22,7 @@ import lombok.Setter;
 /**
  * A click-tracking short link on one URL button of a template (doc 84 §4.3).
  *
- * <p>The button's approved URL is {@code <short-domain>/s/<shortCode>/{{1}}}; clicks on it go
+ * <p>The button's approved URL is {@code <short-domain>/s/<code>/{{1}}}; clicks on it go
  * through the short-link service (chatbot-integration), which owns the link itself. This row only
  * records which link sits on which button, so the sender knows the button is tracked.
  *
@@ -74,9 +74,9 @@ public class WhatsappTemplateShortLink {
     @Column(name = "short_link_id", nullable = false, columnDefinition = "CHAR(36)")
     private String shortLinkId;
 
-    /** The {@code <code>} in {@code /s/<code>/{{1}}}. */
-    @Column(name = "short_code", nullable = false, length = 32)
-    private String shortCode;
+    /** Where the short link redirects, as the builder sent it. For display only; Meta never sees it. */
+    @Column(name = "original_url", length = 2048)
+    private String originalUrl;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

@@ -33,8 +33,6 @@ public class TemplateResponseDto {
     private Boolean clickTracking;
     /** Doc 84: the template's click-tracking short links. */
     private List<ShortLinkResponseDto> shortLinks;
-    /** Doc 84: short links the builder may now delete (draft update, delete). Absent when none. */
-    private List<String> releasedShortLinkIds;
 
     public TemplateResponseDto(String errorMessage) {
         this.errorMessage = errorMessage;

@@ -254,15 +254,6 @@ audit:
     await-termination-seconds: ${AUDIT_PUBLISHER_AWAIT_TERMINATION_SECONDS:15}
     thread-name-prefix: ${AUDIT_PUBLISHER_THREAD_NAME_PREFIX:audit-publisher-}
 
-# ----------------------------------------------------------------------------
-# Click tracking on URL buttons (doc 84). The short-link service's public base,
-# identical to its SHORT_LINK_BASE_URL, e.g. https://go.example.com. A tracked
-# button's url must be exactly <base>/s/<code>/{{1}}. Empty until the domain is
-# chosen: then only the /s/<code>/{{1}} path is checked.
-# ----------------------------------------------------------------------------
-click-tracking:
-  short-link-base-url: ${SHORT_LINK_BASE_URL:}
-
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
   # Lists are comma-separated when set from the environment.

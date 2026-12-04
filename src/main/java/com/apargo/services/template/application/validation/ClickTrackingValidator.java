@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
@@ -20,17 +21,12 @@ import com.apargo.services.template.common.exception.TemplateRuleViolationExcept
 import com.apargo.services.template.domain.enums.ButtonType;
 import com.apargo.services.template.domain.enums.CardComponentType;
 import com.apargo.services.template.domain.enums.ComponentType;
-import com.apargo.services.template.domain.enums.VariableComponentType;
-import com.apargo.services.template.infrastructure.config.properties.ClickTrackingProperties;
-
-import lombok.RequiredArgsConstructor;
 
 /**
- * Rules for {@code shortLinks[]} on a create or draft update (doc 84 §4.2).
- *
- * <p>Separate from {@link TemplateValidationService} because it needs the variables and the short
- * links as well as the template, and the short-link base from configuration. Like that service it
- * collects every violation and throws once.
+ * Rules for {@code shortLinks[]} on a create or draft update (doc 84), as the builder's guide
+ * states them: each item points at a URL button whose url ends with {@code /s/<code>/{{1}}}, and no
+ * button or short link is used twice. Like {@link TemplateValidationService} it collects every
+ * violation and throws once.
  *
  * <h2>How a button is found</h2>
  * The same way the mapper stores it: a button's index is its {@code index} field when given, else
@@ -39,13 +35,10 @@ import lombok.RequiredArgsConstructor;
  * {@code whatsapp_template_carousel_buttons} will hold.
  */
 @Component
-@RequiredArgsConstructor
 public class ClickTrackingValidator {
 
-    /** Prefix of a tracked button's variable label; the button position follows. */
-    public static final String LABEL_PREFIX = "tracking_value_";
-
-    private final ClickTrackingProperties properties;
+    /** A short link as a dynamic URL button: {@code …/s/<code>/{{1}}}. */
+    private static final Pattern SHORT_LINK_URL = Pattern.compile("/s/[A-Za-z0-9_-]+/\\{\\{1}}$");
 
     /**
      * @throws TemplateRuleViolationException listing every broken rule
@@ -103,59 +96,11 @@ public class ClickTrackingValidator {
                                         + ", which is not a URL button"));
                 continue;
             }
-            if (link.getShortCode() != null && !urlMatches(target.url(), link.getShortCode())) {
-                violations.add(Violation.of(field + ".shortCode", "CLICK_LINK_URL_MISMATCH",
-                        "The button url must be " + expectedUrl(link.getShortCode())));
-            }
-            checkVariable(variables, card, button, field, violations);
-        }
-    }
-
-    /** The label a tracked button's variable must carry, so campaigns key its value per button. */
-    public static String labelFor(int card, int button) {
-        return card < 0 ? LABEL_PREFIX + button : LABEL_PREFIX + "c" + card + "_" + button;
-    }
-
-    private void checkVariable(List<WhatsappTemplateVariablesRequestDto> variables, int card, int button,
-                               String field, List<Violation> violations) {
-        if (variables == null) {
-            return;
-        }
-        for (WhatsappTemplateVariablesRequestDto v : variables) {
-            if (v == null || v.getComponentType() != VariableComponentType.BUTTON) {
-                continue;
-            }
-            int vCard = v.getCardIndex() == null ? -1 : v.getCardIndex();
-            int vButton = v.getButtonIndex() == null ? -1 : v.getButtonIndex();
-            if (vCard != card || vButton != button) {
-                continue;
-            }
-            String expected = labelFor(card, button);
-            if (!expected.equals(v.getLabel())) {
-                violations.add(Violation.of(field, "CLICK_LINK_LABEL",
-                        "The tracked button's variable label must be '" + expected + "'"));
-            }
-            String sample = v.getLabelValue();
-            if (sample != null && (sample.contains("?") || sample.contains("#"))) {
-                violations.add(Violation.of(field, "CLICK_LINK_LABEL_VALUE",
-                        "The tracked button's sample value must not contain '?' or '#'; "
-                                + "the sender adds the query string"));
+            if (target.url() == null || !SHORT_LINK_URL.matcher(target.url().trim()).find()) {
+                violations.add(Violation.of(field, "CLICK_LINK_URL_MISMATCH",
+                        "The tracked button's url must end with /s/<code>/{{1}}"));
             }
         }
-    }
-
-    private boolean urlMatches(String url, String shortCode) {
-        if (url == null) {
-            return false;
-        }
-        String base = properties.normalizedBase();
-        String path = "/s/" + shortCode + "/{{1}}";
-        return base.isEmpty() ? url.endsWith(path) : url.equals(base + path);
-    }
-
-    private String expectedUrl(String shortCode) {
-        String base = properties.normalizedBase();
-        return (base.isEmpty() ? "<short-link base>" : base) + "/s/" + shortCode + "/{{1}}";
     }
 
     // ── Finding the button ──────────────────────────────────────────────────

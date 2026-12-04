@@ -4,12 +4,13 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * One tracked URL button (doc 84 §4.1): which short link the builder put on which button.
+ * One tracked URL button (doc 84): which short link the builder put on which button.
  *
  * <p>{@code cardIndex} follows the variables' convention: -1 for a top-level button, else the
  * carousel card's position. Rules that need the rest of the template (the button exists, is a URL
@@ -32,10 +33,9 @@ public class TemplateShortLinkRequestDto {
             message = "shortLinks shortLinkId must be a UUID")
     private String shortLinkId;
 
-    @NotBlank(message = "shortLinks shortCode is required")
-    @Pattern(regexp = "^[A-Za-z0-9_-]{1,32}$",
-            message = "shortLinks shortCode must be 1-32 letters, digits, '_' or '-'")
-    private String shortCode;
+    /** Where the short link redirects. Stored and returned for display; Meta never sees it. */
+    @Size(max = 2048, message = "shortLinks originalUrl must be at most 2048 characters")
+    private String originalUrl;
 
     /** cardIndex with null read as -1. */
     public int card() {

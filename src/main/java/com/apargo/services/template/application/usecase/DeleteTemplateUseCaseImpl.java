@@ -1,8 +1,5 @@
 package com.apargo.services.template.application.usecase;
 
-import com.apargo.services.template.application.service.ShortLinkAttachmentService;
-import com.apargo.services.template.application.dto.result.DeleteTemplateResult;
-import java.util.List;
 import com.apargo.services.template.application.audit.TemplateAuditEvents;
 import com.apargo.services.template.application.audit.TemplateAuditEvents.MetaDeletion;
 import com.apargo.services.template.application.audit.TemplateAuditSnapshot;
@@ -34,7 +31,6 @@ public class DeleteTemplateUseCaseImpl implements DeleteTemplateUseCase {
     private final WabaCredentialPort accountClient;
     private final FacebookTemplatePort  ftp;
     private final TemplateAuditEvents audit;
-    private final ShortLinkAttachmentService shortLinks;
 
     /**
      * Soft-deletes a single template by ID.
@@ -44,16 +40,14 @@ public class DeleteTemplateUseCaseImpl implements DeleteTemplateUseCase {
      * @param templateId     the template ID
      * @param projectId      the project scope
      * @param deleteFromMeta if true, also delete from Facebook
-     * @return number of deleted records (1 on success) and the short links that may now be deleted
+     * @return number of deleted records (1 on success)
      */
     @Transactional
-    public DeleteTemplateResult deleteById(Long templateId, Long projectId, boolean deleteFromMeta) {
+    public int deleteById(Long templateId, Long projectId, boolean deleteFromMeta) {
         log.info("Deleting template id={} projectId={} deleteFromMeta={}", templateId, projectId, deleteFromMeta);
 
         WhatsappTemplate template = queryService.getByIdAndProject(templateId, projectId);
         TemplateAuditSnapshot snapshot = TemplateAuditSnapshot.of(template);
-        // Read before the soft delete. The rows themselves stay (doc 84 §4.5).
-        List<String> released = shortLinks.releasableOnDelete(template);
 
         MetaDeletion metaDeletion = deleteFromMeta
                 ? deleteFromFacebookIfApplicable(template)
@@ -64,7 +58,7 @@ public class DeleteTemplateUseCaseImpl implements DeleteTemplateUseCase {
 
         // Published only if this transaction commits.
         audit.templateDeleted(snapshot, metaDeletion);
-        return new DeleteTemplateResult(deleted, released);
+        return deleted;
     }
 
     /**
