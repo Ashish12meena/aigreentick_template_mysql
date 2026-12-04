@@ -3,6 +3,7 @@ package com.apargo.services.template.application.dto.command;
 import java.util.List;
 
 import com.apargo.services.template.api.request.BaseTemplateRequestDto;
+import com.apargo.services.template.api.request.TemplateShortLinkRequestDto;
 import com.apargo.services.template.api.request.WhatsappTemplateVariablesRequestDto;
 
 import lombok.AllArgsConstructor;
@@ -31,4 +32,6 @@ public class UpdateDraftTemplateCommand {
     private BaseTemplateRequestDto templateData;
     private List<WhatsappTemplateVariablesRequestDto> variables;
     private String wabaId;
+    /** Click-tracking short links (doc 84); null or empty when the template is not tracked. */
+    private List<TemplateShortLinkRequestDto> shortLinks;
 }

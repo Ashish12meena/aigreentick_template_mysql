@@ -1,5 +1,8 @@
 package com.apargo.services.template.application.usecase;
 
+import com.apargo.services.template.application.validation.ClickTrackingValidator;
+import com.apargo.services.template.application.service.ShortLinkAttachmentService;
+import com.apargo.services.template.application.dto.result.ShortLinkResult;
 import com.apargo.services.template.application.port.in.UpdateDraftTemplateUseCase;
 
 import java.util.List;
@@ -32,6 +35,8 @@ public class UpdateDraftTemplateUseCaseImpl implements UpdateDraftTemplateUseCas
     private final TemplateCommandService commandService;
     private final WhatsappTemplateMapper templateMapper;
     private final TemplateAuditEvents audit;
+    private final ClickTrackingValidator clickTrackingValidator;
+    private final ShortLinkAttachmentService shortLinks;
 
     /**
      * Updates an existing DRAFT template's components, variables, and metadata.
@@ -56,6 +61,8 @@ public class UpdateDraftTemplateUseCaseImpl implements UpdateDraftTemplateUseCas
         TemplateAuditSnapshot before = TemplateAuditSnapshot.of(existing);
 
         BaseTemplateRequestDto templateReq = command.getTemplateData();
+        clickTrackingValidator.validate(templateReq, command.getVariables(), command.getShortLinks());
+        shortLinks.ensureNotInUse(command.getShortLinks(), existing.getId());
 
         // Step 2: Update basic fields
 
@@ -88,6 +95,10 @@ public class UpdateDraftTemplateUseCaseImpl implements UpdateDraftTemplateUseCas
             newVariables.forEach(existing::addVariable);
         }
 
+        // Step 5b: Short links (doc 84). Links the draft no longer uses are released: the builder
+        // may delete them, since a draft was never sent.
+        List<String> released = shortLinks.replaceOnDraft(existing, command.getShortLinks(), commandService::flush);
+
         // Step 6: Save
         WhatsappTemplate saved = commandService.save(existing);
         commandService.flush(); // run @PreUpdate so the response carries the new updatedAt
@@ -99,6 +110,11 @@ public class UpdateDraftTemplateUseCaseImpl implements UpdateDraftTemplateUseCas
 
         // Published only if this transaction commits.
         audit.templateUpdated(before, saved);
-        return templateMapper.mapToTemplateResponse(saved);
+        TemplateResult result = templateMapper.mapToTemplateResponse(saved);
+        List<ShortLinkResult> links = ShortLinkResult.listOf(saved.getShortLinks());
+        result.setClickTracking(!links.isEmpty());
+        result.setShortLinks(links);
+        result.setReleasedShortLinkIds(released.isEmpty() ? null : released);
+        return result;
     }
 }

@@ -1,6 +1,7 @@
 package com.apargo.services.template.infrastructure.config;
 
 import com.apargo.services.template.infrastructure.config.properties.TemplateProviderProperties;
+import com.apargo.services.template.infrastructure.config.properties.ClickTrackingProperties;
 import com.apargo.services.template.infrastructure.config.properties.AuditProperties;
 import com.apargo.services.template.infrastructure.config.properties.CorsProperties;
 import com.apargo.services.template.infrastructure.config.properties.FacebookClientProperties;
@@ -42,7 +43,8 @@ import org.springframework.context.annotation.Configuration;
         TemplateReconcileProperties.class,
         TemplateWebhookEventsProperties.class,
         AuditProperties.class,
-        TemplateProviderProperties.class
+        TemplateProviderProperties.class,
+        ClickTrackingProperties.class
 })
 public class PropertiesRegistrationConfig {
 }

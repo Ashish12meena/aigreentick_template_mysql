@@ -1,5 +1,9 @@
 package com.apargo.services.template.application.usecase;
 
+import com.apargo.services.template.application.validation.ClickTrackingValidator;
+import com.apargo.services.template.application.service.ShortLinkAttachmentService;
+import com.apargo.services.template.application.dto.result.ShortLinkResult;
+import java.util.List;
 import com.apargo.services.template.application.port.in.CreateTemplateUseCase;
 
 import org.springframework.stereotype.Service;
@@ -30,6 +34,8 @@ public class CreateTemplateUseCaseImpl implements CreateTemplateUseCase {
     private final MetaTemplateSubmissionService metaSubmission;
     private final TemplateValidationService templateValidationService;
     private final TemplateAuditEvents audit;
+    private final ClickTrackingValidator clickTrackingValidator;
+    private final ShortLinkAttachmentService shortLinks;
 
     /**
      * Creates a WhatsApp template.
@@ -57,6 +63,8 @@ public class CreateTemplateUseCaseImpl implements CreateTemplateUseCase {
         // Step 1: Validation and duplicate check (clean 409 before the insert;
         // the unique key is the real guarantee under concurrency)
         templateValidationService.validate(templateReq);
+        clickTrackingValidator.validate(templateReq, command.getVariables(), command.getShortLinks());
+        shortLinks.ensureNotInUse(command.getShortLinks(), null);
 
         commandService.ensureNoDuplicate(
                 command.getWabaId(), templateReq.getName(), templateReq.getLanguage(), null);
@@ -66,6 +74,8 @@ public class CreateTemplateUseCaseImpl implements CreateTemplateUseCase {
         WhatsappTemplate template = templateMapper.mapToTemplateEntity(
                 payload, command.getProjectId(), command.getOrganizationId(), command);
         template.setStatus(command.isDraft() ? TemplateStatus.DRAFT : TemplateStatus.SUBMITTED);
+        // Short links (doc 84) are saved with the template, by cascade, in the same commit.
+        shortLinks.attach(template, command.getShortLinks());
         template = commandService.save(template);
 
         log.info("Template saved as {} id={} project={} components={} variables={}",
@@ -76,12 +86,19 @@ public class CreateTemplateUseCaseImpl implements CreateTemplateUseCase {
         audit.templateCreated(template);
 
         // Step 3: Draft-only? Return early
+        List<ShortLinkResult> links = ShortLinkResult.listOf(template.getShortLinks());
         if (command.isDraft()) {
-            return templateMapper.mapToTemplateResponse(template);
+            return withLinks(templateMapper.mapToTemplateResponse(template), links);
         }
 
         // Step 4: Submit to Meta (audited separately as TEMPLATE_SUBMITTED)
-        return metaSubmission.submitToMeta(template, payload, command.getWabaId(),
-                TemplateAuditSnapshot.of(template));
+        return withLinks(metaSubmission.submitToMeta(template, payload, command.getWabaId(),
+                TemplateAuditSnapshot.of(template)), links);
+    }
+
+    private static TemplateResult withLinks(TemplateResult result, List<ShortLinkResult> links) {
+        result.setClickTracking(!links.isEmpty());
+        result.setShortLinks(links);
+        return result;
     }
 }

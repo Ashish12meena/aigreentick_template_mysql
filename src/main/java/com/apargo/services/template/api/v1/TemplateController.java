@@ -1,5 +1,7 @@
 package com.apargo.services.template.api.v1;
 
+import com.apargo.services.template.application.dto.result.DeleteTemplateResult;
+import com.apargo.services.template.api.response.DeleteTemplateResponseDto;
 import com.apargo.services.template.api.mapper.CreateTemplateApiMapper;
 import com.apargo.services.template.api.mapper.TemplateDetailResponseMapper;
 import com.apargo.services.template.api.mapper.TemplateResponseMapper;
@@ -387,12 +389,13 @@ public class TemplateController {
     @Operation(summary = "Delete a template",
             description = "Soft-deletes a template locally, and optionally deletes it from Meta. "
                     + "Note that Meta deletes every language variant sharing the template name. "
-                    + "Returns 204 with no body.")
+                    + "data.releasedShortLinkIds lists the click-tracking short links the caller may now "
+                    + "delete; it is empty when the template was ever sent (doc 84).")
     @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Deleted"),
+            @ApiResponse(responseCode = "200", description = "Deleted"),
             @ApiResponse(responseCode = "404", description = "TEMPLATE_NOT_FOUND")
     })
-    public ResponseEntity<Void> delete(
+    public ResponseEntity<ApiEnvelope<DeleteTemplateResponseDto>> delete(
             @Parameter(description = "Template identifier", example = "1024", required = true)
             @PathVariable @NotNull @Positive Long templateId,
 
@@ -408,8 +411,9 @@ public class TemplateController {
         log.info("Delete template templateId={} organizationId={} projectId={} deleteFromMeta={}",
                 templateId, organizationId, projectId, deleteFromMeta);
 
-        deleteTemplateUseCase.deleteById(templateId, projectId, deleteFromMeta);
-        return Responses.noContent();
+        DeleteTemplateResult result = deleteTemplateUseCase.deleteById(templateId, projectId, deleteFromMeta);
+        return Responses.ok(TemplateConstants.Messages.TEMPLATE_DELETED,
+                new DeleteTemplateResponseDto(result.releasedShortLinkIds()));
     }
 
     /**

@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
+import com.apargo.services.template.application.dto.result.ShortLinkResult;
 import com.apargo.services.template.application.dto.result.TemplateDetailResult;
 import com.apargo.services.template.domain.model.WhatsappTemplate;
 import com.apargo.services.template.domain.model.WhatsappTemplateButton;
@@ -35,6 +36,7 @@ import com.apargo.services.template.domain.model.WhatsappTemplateVariable;
 public class TemplateDetailResultMapper {
 
     public TemplateDetailResult toDetailResult(WhatsappTemplate template) {
+        List<ShortLinkResult> links = ShortLinkResult.listOf(template.getShortLinks());
         return TemplateDetailResult.builder()
                 .id(template.getId())
                 .name(template.getName())
@@ -49,13 +51,15 @@ public class TemplateDetailResultMapper {
                 .createdBy(template.getCreatedBy())
                 .createdAt(template.getCreatedAt())
                 .updatedAt(template.getUpdatedAt())
-                .components(mapComponents(template.getComponents()))
+                .components(mapComponents(template.getComponents(), links))
                 .variables(mapVariables(template.getVariables()))
+                .clickTracking(!links.isEmpty())
+                .shortLinks(links)
                 .build();
     }
 
     private List<TemplateDetailResult.ComponentResult> mapComponents(
-            List<WhatsappTemplateComponent> components) {
+            List<WhatsappTemplateComponent> components, List<ShortLinkResult> links) {
 
         if (components == null || components.isEmpty()) {
             return List.of();
@@ -72,14 +76,14 @@ public class TemplateDetailResultMapper {
                 .codeExpirationMinutes(comp.getCodeExpirationMinutes())
                 .componentOrder(comp.getComponentOrder())
                 .example(mapExample(comp.getExample()))
-                .buttons(mapButtons(comp.getButtons()))
-                .carouselCards(mapCarouselCards(comp.getCarouselCards()))
+                .buttons(mapButtons(comp.getButtons(), links))
+                .carouselCards(mapCarouselCards(comp.getCarouselCards(), links))
                 .build()
         ).toList();
     }
 
     private List<TemplateDetailResult.ButtonResult> mapButtons(
-            List<WhatsappTemplateButton> buttons) {
+            List<WhatsappTemplateButton> buttons, List<ShortLinkResult> links) {
 
         if (buttons == null || buttons.isEmpty()) {
             return List.of();
@@ -95,6 +99,7 @@ public class TemplateDetailResultMapper {
                 .buttonIndex(btn.getButtonIndex())
                 .example(btn.getExample())
                 .supportedApps(mapSupportedApps(btn.getSupportedApps()))
+                .clickTracked(ShortLinkResult.tracks(links, -1, btn.getButtonIndex()))
                 .build()
         ).toList();
     }
@@ -128,7 +133,7 @@ public class TemplateDetailResultMapper {
     }
 
     private List<TemplateDetailResult.CarouselCardResult> mapCarouselCards(
-            List<WhatsappTemplateCarouselCard> cards) {
+            List<WhatsappTemplateCarouselCard> cards, List<ShortLinkResult> links) {
 
         if (cards == null || cards.isEmpty()) {
             return List.of();
@@ -137,13 +142,14 @@ public class TemplateDetailResultMapper {
         return cards.stream().map(card -> TemplateDetailResult.CarouselCardResult.builder()
                 .id(card.getId())
                 .cardIndex(card.getCardIndex())
-                .cardComponents(mapCardComponents(card.getCardComponents()))
+                .cardComponents(mapCardComponents(card.getCardComponents(), card.getCardIndex(), links))
                 .build()
         ).toList();
     }
 
     private List<TemplateDetailResult.CardComponentResult> mapCardComponents(
-            List<WhatsappTemplateCarouselCardComponent> cardComponents) {
+            List<WhatsappTemplateCarouselCardComponent> cardComponents, Integer cardIndex,
+            List<ShortLinkResult> links) {
 
         if (cardComponents == null || cardComponents.isEmpty()) {
             return List.of();
@@ -156,13 +162,13 @@ public class TemplateDetailResultMapper {
                 .text(cc.getText())
                 .mediaHandle(cc.getMediaHandle())
                 .mediaUrl(cc.getMediaUrl())
-                .buttons(mapCarouselButtons(cc.getButtons()))
+                .buttons(mapCarouselButtons(cc.getButtons(), cardIndex, links))
                 .build()
         ).toList();
     }
 
     private List<TemplateDetailResult.CarouselButtonResult> mapCarouselButtons(
-            List<WhatsappTemplateCarouselButton> buttons) {
+            List<WhatsappTemplateCarouselButton> buttons, Integer cardIndex, List<ShortLinkResult> links) {
 
         if (buttons == null || buttons.isEmpty()) {
             return List.of();
@@ -175,6 +181,7 @@ public class TemplateDetailResultMapper {
                 .url(btn.getUrl())
                 .phoneNumber(btn.getPhoneNumber())
                 .buttonIndex(btn.getButtonIndex())
+                .clickTracked(cardIndex != null && ShortLinkResult.tracks(links, cardIndex, btn.getButtonIndex()))
                 .build()
         ).toList();
     }

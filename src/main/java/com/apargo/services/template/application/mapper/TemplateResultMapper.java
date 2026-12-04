@@ -3,6 +3,7 @@ package com.apargo.services.template.application.mapper;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 
+import com.apargo.services.template.application.dto.result.ShortLinkResult;
 import com.apargo.services.template.application.dto.result.TemplateSummaryResult;
 import com.apargo.services.template.domain.model.WhatsappTemplate;
 
@@ -25,6 +26,8 @@ public class TemplateResultMapper {
                 .metaTemplateId(t.getMetaTemplateId())
                 .createdAt(t.getCreatedAt())
                 .updatedAt(t.getUpdatedAt())
+                .clickTracking(t.isClickTracked())
+                .shortLinks(ShortLinkResult.listOf(t.getShortLinks()))
                 .build();
     }
 

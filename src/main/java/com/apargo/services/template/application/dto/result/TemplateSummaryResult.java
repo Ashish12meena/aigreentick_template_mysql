@@ -1,5 +1,6 @@
 package com.apargo.services.template.application.dto.result;
 
+import java.util.List;
 import java.time.Instant;
 
 import com.apargo.services.template.domain.enums.TemplateCategory;
@@ -28,4 +29,9 @@ public class TemplateSummaryResult {
     private String metaTemplateId;
     private Instant createdAt;
     private Instant updatedAt;
+
+    /** Doc 84: true when a URL button carries a click-tracking short link. Null when not loaded. */
+    private Boolean clickTracking;
+    /** Doc 84: the template's click-tracking short links. Null when not loaded. */
+    private List<ShortLinkResult> shortLinks;
 }

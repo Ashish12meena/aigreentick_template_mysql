@@ -1,5 +1,6 @@
 package com.apargo.services.template.api.mapper;
 
+import com.apargo.services.template.api.response.ShortLinkResponseDto;
 import org.springframework.stereotype.Component;
 
 import com.apargo.services.template.api.request.CreateTemplateRequestDto;
@@ -29,6 +30,7 @@ public class CreateTemplateApiMapper {
         return CreateTemplateCommand.builder()
                 .templateData(request.getTemplate())
                 .variables(request.getVariables())
+                .shortLinks(request.getShortLinks())
                 .wabaId(wabaId)
                 .projectId(projectId)
                 .organizationId(organizationId)
@@ -44,6 +46,7 @@ public class CreateTemplateApiMapper {
                 .organizationId(organizationId)
                 .templateData(request.getTemplate())
                 .variables(request.getVariables())
+                .shortLinks(request.getShortLinks())
                 .wabaId(wabaId)
                 .build();
     }
@@ -56,6 +59,7 @@ public class CreateTemplateApiMapper {
                 .organizationId(organizationId)
                 .templateData(request.getTemplate())
                 .variables(request.getVariables())
+                .shortLinks(request.getShortLinks())
                 .build();
     }
 
@@ -71,6 +75,9 @@ public class CreateTemplateApiMapper {
                 .updatedAt(result.getUpdatedAt())
                 .errorMessage(result.getErrorMessage())
                 .errorPayload(result.getErrorPayload())
+                .clickTracking(result.getClickTracking())
+                .shortLinks(ShortLinkResponseDto.listOf(result.getShortLinks()))
+                .releasedShortLinkIds(result.getReleasedShortLinkIds())
                 .build();
     }
 }

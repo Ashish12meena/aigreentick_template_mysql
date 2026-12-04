@@ -4,6 +4,7 @@ import java.util.List;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
@@ -30,4 +31,12 @@ public class CreateTemplateRequestDto {
      * "draft", not "isDraft". Tracked separately as DTO-6.
      */
     private boolean isDraft = false;
+
+    /**
+     * Click-tracking short links on URL buttons (doc 84). Optional; absent or empty means the
+     * template is not tracked. Never sent to Meta: only {@code template} is. A request's
+     * {@code clickTracking} flag is not read; it is worked out from this list.
+     */
+    @Size(max = 10, message = "shortLinks must not have more than 10 entries")
+    private List<@Valid @NotNull(message = "shortLinks entry must not be null") TemplateShortLinkRequestDto> shortLinks;
 }

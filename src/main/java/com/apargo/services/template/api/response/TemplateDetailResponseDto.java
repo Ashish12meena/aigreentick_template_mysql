@@ -35,6 +35,11 @@ public class TemplateDetailResponseDto {
     private List<ComponentDto> components;
     private List<VariableDto> variables;
 
+    /** Doc 84: true when a URL button carries a click-tracking short link. */
+    private Boolean clickTracking;
+    /** Doc 84: the template's click-tracking short links. */
+    private List<ShortLinkResponseDto> shortLinks;
+
     // ─── Component ───
     @Data
     @AllArgsConstructor
@@ -71,6 +76,8 @@ public class TemplateDetailResponseDto {
         private Integer buttonIndex;
         private List<String> example;
         private List<SupportedAppDto> supportedApps;
+        /** Doc 84: this button carries a click-tracking short link. */
+        private boolean clickTracked;
     }
 
     // ─── Supported App (OTP Autofill) ───
@@ -134,6 +141,8 @@ public class TemplateDetailResponseDto {
         private String url;
         private String phoneNumber;
         private Integer buttonIndex;
+        /** Doc 84: this card button carries a click-tracking short link. */
+        private boolean clickTracked;
     }
 
     // ─── Variable ───

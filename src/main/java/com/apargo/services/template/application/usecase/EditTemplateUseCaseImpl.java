@@ -8,6 +8,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.apargo.services.template.application.service.ShortLinkAttachmentService;
 import com.apargo.services.template.api.request.BaseTemplateRequestDto;
 import com.apargo.services.template.application.audit.TemplateAuditEvents;
 import com.apargo.services.template.application.audit.TemplateAuditSnapshot;
@@ -75,6 +76,7 @@ public class EditTemplateUseCaseImpl implements EditTemplateUseCase {
     private final FacebookTemplatePort ftp;
     private final TemplateAuditEvents audit;
     private final TransactionTemplate transactionTemplate;
+    private final ShortLinkAttachmentService shortLinks;
 
     @Override
     public TemplateResult execute(EditTemplateCommand command) {
@@ -88,6 +90,8 @@ public class EditTemplateUseCaseImpl implements EditTemplateUseCase {
                     "Template id=%d is %s; only APPROVED, REJECTED or PAUSED templates can be edited "
                             + "(use the draft endpoint for drafts)", existing.getId(), existing.getStatus()));
         }
+        // Doc 84 §4.4: a tracked template is never edited, and tracking is not added by an edit.
+        shortLinks.ensureEditable(existing.getId(), command.getShortLinks());
         checkFixedFields(existing, templateReq);
         templateValidationService.validate(templateReq);
 

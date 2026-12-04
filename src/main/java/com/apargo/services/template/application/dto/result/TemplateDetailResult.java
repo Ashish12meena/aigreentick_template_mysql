@@ -53,6 +53,11 @@ public class TemplateDetailResult {
     private List<ComponentResult> components;
     private List<VariableResult> variables;
 
+    /** Doc 84: true when a URL button carries a click-tracking short link. Null when not loaded. */
+    private Boolean clickTracking;
+    /** Doc 84: the template's click-tracking short links. Null when not loaded. */
+    private List<ShortLinkResult> shortLinks;
+
     @Data
     @AllArgsConstructor
     @NoArgsConstructor
@@ -87,6 +92,8 @@ public class TemplateDetailResult {
         private Integer buttonIndex;
         private List<String> example;
         private List<SupportedAppResult> supportedApps;
+        /** Doc 84: this button carries a click-tracking short link. */
+        private boolean clickTracked;
     }
 
     @Data
@@ -145,6 +152,8 @@ public class TemplateDetailResult {
         private String url;
         private String phoneNumber;
         private Integer buttonIndex;
+        /** Doc 84: this card button carries a click-tracking short link. */
+        private boolean clickTracked;
     }
 
     @Data

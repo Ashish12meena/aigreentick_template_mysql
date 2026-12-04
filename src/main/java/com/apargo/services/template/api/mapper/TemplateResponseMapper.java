@@ -1,5 +1,6 @@
 package com.apargo.services.template.api.mapper;
 
+import com.apargo.services.template.api.response.ShortLinkResponseDto;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +25,8 @@ public class TemplateResponseMapper {
                 .metaTemplateId(r.getMetaTemplateId())
                 .createdAt(r.getCreatedAt())
                 .updatedAt(r.getUpdatedAt())
+                .clickTracking(r.getClickTracking())
+                .shortLinks(ShortLinkResponseDto.listOf(r.getShortLinks()))
                 .build();
     }
 

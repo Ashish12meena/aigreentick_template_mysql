@@ -1,5 +1,6 @@
 package com.apargo.services.template.api.mapper;
 
+import com.apargo.services.template.api.response.ShortLinkResponseDto;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
@@ -34,6 +35,8 @@ public class TemplateDetailResponseMapper {
                 .updatedAt(template.getUpdatedAt())
                 .components(mapComponentsToDto(template.getComponents()))
                 .variables(mapVariablesToDto(template.getVariables()))
+                .clickTracking(template.getClickTracking())
+                .shortLinks(ShortLinkResponseDto.listOf(template.getShortLinks()))
                 .build();
     }
 
@@ -78,6 +81,7 @@ public class TemplateDetailResponseMapper {
                 .buttonIndex(btn.getButtonIndex())
                 .example(btn.getExample())
                 .supportedApps(mapSupportedAppsToDto(btn.getSupportedApps()))
+                .clickTracked(btn.isClickTracked())
                 .build()
         ).toList();
     }
@@ -158,6 +162,7 @@ public class TemplateDetailResponseMapper {
                 .url(btn.getUrl())
                 .phoneNumber(btn.getPhoneNumber())
                 .buttonIndex(btn.getButtonIndex())
+                .clickTracked(btn.isClickTracked())
                 .build()
         ).toList();
     }

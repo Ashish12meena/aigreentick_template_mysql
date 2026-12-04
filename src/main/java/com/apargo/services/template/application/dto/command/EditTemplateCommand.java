@@ -3,6 +3,7 @@ package com.apargo.services.template.application.dto.command;
 import java.util.List;
 
 import com.apargo.services.template.api.request.BaseTemplateRequestDto;
+import com.apargo.services.template.api.request.TemplateShortLinkRequestDto;
 import com.apargo.services.template.api.request.WhatsappTemplateVariablesRequestDto;
 
 import lombok.AllArgsConstructor;
@@ -25,4 +26,6 @@ public class EditTemplateCommand {
     private Long organizationId;
     private BaseTemplateRequestDto templateData;
     private List<WhatsappTemplateVariablesRequestDto> variables;
+    /** Click-tracking short links (doc 84); null or empty when the template is not tracked. */
+    private List<TemplateShortLinkRequestDto> shortLinks;
 }

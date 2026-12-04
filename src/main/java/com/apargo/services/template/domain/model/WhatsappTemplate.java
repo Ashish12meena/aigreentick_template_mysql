@@ -119,6 +119,14 @@ public class WhatsappTemplate {
     @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<WhatsappTemplateVariable> variables = new ArrayList<>();
 
+    /**
+     * Click-tracking short links on this template's URL buttons (doc 84). Empty for an untracked
+     * template. Batch-fetched because the template list reads it for every row on a page.
+     */
+    @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, orphanRemoval = true)
+    @org.hibernate.annotations.BatchSize(size = 50)
+    private List<WhatsappTemplateShortLink> shortLinks = new ArrayList<>();
+
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
@@ -150,5 +158,15 @@ public class WhatsappTemplate {
     public void removeVariable(WhatsappTemplateVariable variable) {
         variables.remove(variable);
         variable.setTemplate(null);
+    }
+
+    public void addShortLink(WhatsappTemplateShortLink shortLink) {
+        shortLinks.add(shortLink);
+        shortLink.setTemplate(this);
+    }
+
+    /** True when at least one URL button carries a click-tracking short link (doc 84). */
+    public boolean isClickTracked() {
+        return shortLinks != null && !shortLinks.isEmpty();
     }
 }
