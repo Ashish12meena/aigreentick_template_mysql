@@ -1,5 +1,7 @@
 package com.apargo.services.template.application.usecase;
 
+import com.apargo.services.template.application.validation.MediaHandleRule;
+
 import com.apargo.services.template.application.validation.ClickTrackingValidator;
 import com.apargo.services.template.application.service.ShortLinkAttachmentService;
 import com.apargo.services.template.application.dto.result.ShortLinkResult;
@@ -71,6 +73,7 @@ public class CreateTemplateUseCaseImpl implements CreateTemplateUseCase {
 
         // Step 2: Build and save - committed when save() returns
         String payload = MetaTemplateJson.write(templateReq);
+        MediaHandleRule.check(payload);   // clean 422 rather than a FAILED row from Meta
         WhatsappTemplate template = templateMapper.mapToTemplateEntity(
                 payload, command.getProjectId(), command.getOrganizationId(), command);
         template.setStatus(command.isDraft() ? TemplateStatus.DRAFT : TemplateStatus.SUBMITTED);

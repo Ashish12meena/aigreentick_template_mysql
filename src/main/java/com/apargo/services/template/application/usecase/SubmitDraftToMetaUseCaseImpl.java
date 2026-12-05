@@ -1,5 +1,7 @@
 package com.apargo.services.template.application.usecase;
 
+import com.apargo.services.template.application.validation.MediaHandleRule;
+
 import com.apargo.services.template.application.port.in.SubmitDraftToMetaUseCase;
 
 import org.springframework.stereotype.Service;
@@ -43,6 +45,8 @@ public class SubmitDraftToMetaUseCaseImpl implements SubmitDraftToMetaUseCase {
             throw new InvalidTemplateStateException(
                     "Template id=" + templateId + " has no submission payload. Update the draft first.");
         }
+        // Draft updates skip Meta's rules, so the stored body is checked here, while still a DRAFT.
+        MediaHandleRule.check(payload);
 
         // Clean 409 if another live template already took this name since the
         // draft was saved (the unique key would reject it anyway).

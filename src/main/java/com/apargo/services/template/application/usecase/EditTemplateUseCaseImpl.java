@@ -1,5 +1,7 @@
 package com.apargo.services.template.application.usecase;
 
+import com.apargo.services.template.application.validation.MediaHandleRule;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -98,6 +100,7 @@ public class EditTemplateUseCaseImpl implements EditTemplateUseCase {
         // Step 2: Call Meta. No transaction held.
         boolean includeCategory = existing.getStatus() != TemplateStatus.APPROVED;
         String body = MetaTemplateJson.writeEdit(templateReq, includeCategory);
+        MediaHandleRule.check(body);
         AccessTokenIdentifier credentials = wabaCredentialPort.getWhatsappAccountWabaAccessToken(
                 existing.getWabaId(), TenantScope.of(existing));
         if (credentials == null || credentials.getAccessToken() == null || credentials.getAccessToken().isBlank()) {
