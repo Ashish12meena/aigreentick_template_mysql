@@ -124,6 +124,12 @@ public class TemplateSyncMapper {
                     dto.getAddSecurityRecommendation() != null ? dto.getAddSecurityRecommendation() : false);
             comp.setCodeExpirationMinutes(dto.getCodeExpirationMinutes());
 
+            // Meta carries the LTO text inside limited_time_offer, not on the component.
+            if (dto.getLimitedTimeOffer() != null) {
+                comp.setText(dto.getLimitedTimeOffer().getText());
+                comp.setHasExpiration(dto.getLimitedTimeOffer().getHasExpiration());
+            }
+
             // Map buttons
             if (dto.getButtons() != null && !dto.getButtons().isEmpty()) {
                 comp.setButtons(mapButtons(dto.getButtons(), comp));

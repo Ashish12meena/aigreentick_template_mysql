@@ -52,6 +52,10 @@ public class WhatsappTemplateComponent {
     @Column(name = "code_expiration_minutes")
     private Integer codeExpirationMinutes;
 
+    /** LIMITED_TIME_OFFER only; the offer text is kept in {@code text}. */
+    @Column(name = "has_expiration")
+    private Boolean hasExpiration;
+
     @Column(name = "component_order", nullable = false)
     private Integer componentOrder;
 

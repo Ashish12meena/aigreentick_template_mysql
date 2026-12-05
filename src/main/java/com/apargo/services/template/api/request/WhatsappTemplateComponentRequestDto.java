@@ -42,4 +42,8 @@ public class WhatsappTemplateComponentRequestDto {
 
     @Valid
     private WhatsappTemplateExampleRequestDto example;
+
+    /** LIMITED_TIME_OFFER only: the offer text and whether it shows an expiry. */
+    @Valid
+    private WhatsappTemplateLimitedTimeOfferRequestDto limitedTimeOffer;
 }

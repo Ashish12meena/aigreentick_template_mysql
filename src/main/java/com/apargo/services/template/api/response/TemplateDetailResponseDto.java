@@ -54,6 +54,8 @@ public class TemplateDetailResponseDto {
         private String mediaUrl;
         private Boolean addSecurityRecommendation;
         private Integer codeExpirationMinutes;
+        /** LIMITED_TIME_OFFER only; {@code text} is the offer text. */
+        private Boolean hasExpiration;
         private Integer componentOrder;
 
         private ExampleDto example;

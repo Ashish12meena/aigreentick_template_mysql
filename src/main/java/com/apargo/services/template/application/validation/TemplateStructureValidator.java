@@ -46,7 +46,8 @@ public class TemplateStructureValidator {
                 case HEADER -> validateHeader(c, i, violations);
                 case FOOTER -> validateFooter(c, i, violations);
                 case CAROUSEL -> validateCarousel(c, i, violations);
-                case BUTTONS, LIMITED_TIME_OFFER -> { /* handled elsewhere */ }
+                case LIMITED_TIME_OFFER -> validateLimitedTimeOffer(c, i, components, violations);
+                case BUTTONS -> { /* handled elsewhere */ }
             }
         }
     }
@@ -146,6 +147,35 @@ public class TemplateStructureValidator {
             }
             case PRODUCT -> { /* catalog availability is validated by Meta */ }
         }
+    }
+
+    /**
+     * Meta reads the offer only from {@code limited_time_offer}; without it the
+     * submit is refused ("missing expected field(s) (limited_time_offer)").
+     * Text length (16) is checked on the DTO.
+     */
+    private void validateLimitedTimeOffer(WhatsappTemplateComponentRequestDto c, int i,
+                                          List<WhatsappTemplateComponentRequestDto> components,
+                                          List<Violation> violations) {
+        WhatsappTemplateLimitedTimeOfferRequestDto lto = c.getLimitedTimeOffer();
+        if (lto == null) {
+            violations.add(Violation.of(Violation.componentPath(i, "limitedTimeOffer"),
+                    "META_LTO_REQUIRED",
+                    "LIMITED_TIME_OFFER component requires limitedTimeOffer { text, hasExpiration }"));
+            return;
+        }
+        if (Boolean.TRUE.equals(lto.getHasExpiration()) && !hasCopyCodeButton(components)) {
+            violations.add(Violation.of(Violation.componentPath(i, "limitedTimeOffer.hasExpiration"),
+                    "META_LTO_EXPIRATION_NEEDS_COPY_CODE",
+                    "hasExpiration requires a COPY_CODE button"));
+        }
+    }
+
+    private static boolean hasCopyCodeButton(List<WhatsappTemplateComponentRequestDto> components) {
+        return components.stream()
+                .filter(c -> c != null && c.getType() == ComponentType.BUTTONS && c.getButtons() != null)
+                .flatMap(c -> c.getButtons().stream())
+                .anyMatch(b -> b != null && b.getType() == ButtonType.COPY_CODE);
     }
 
     private void validateFooter(WhatsappTemplateComponentRequestDto c, int i, List<Violation> violations) {

@@ -2,6 +2,7 @@ package com.apargo.services.template.common.util.helper;
 
 import com.apargo.services.template.api.request.BaseTemplateRequestDto;
 import com.apargo.services.template.domain.enums.ButtonType;
+import com.apargo.services.template.domain.enums.ComponentType;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,7 +11,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
  * Writes a template request as the JSON body Meta's create / edit endpoints
- * expect: snake_case, nulls omitted, plus the one place where Meta's shape
+ * expect: snake_case, nulls omitted, plus the places where Meta's shape
  * differs from our DTO.
  *
  * <p>A {@code COPY_CODE} (coupon) button's {@code example} is a single string
@@ -49,6 +50,7 @@ public final class MetaTemplateJson {
     private static ObjectNode toTree(BaseTemplateRequestDto template) {
         ObjectNode root = SNAKE_CASE_MAPPER.valueToTree(template);
         for (JsonNode component : root.path("components")) {
+            dropLimitedTimeOfferText(component);
             for (JsonNode button : component.path("buttons")) {
                 unwrapCopyCodeExample(button);
             }
@@ -61,6 +63,18 @@ public final class MetaTemplateJson {
             return SNAKE_CASE_MAPPER.writeValueAsString(root);
         } catch (Exception e) {
             throw new IllegalStateException("Meta template JSON serialization failed", e);
+        }
+    }
+
+    /**
+     * A LIMITED_TIME_OFFER component carries its text inside
+     * {@code limited_time_offer}; the builder also sends it on the component,
+     * which Meta does not expect there.
+     */
+    private static void dropLimitedTimeOfferText(JsonNode component) {
+        if (component instanceof ObjectNode node
+                && ComponentType.LIMITED_TIME_OFFER.name().equals(node.path("type").asText())) {
+            node.remove("text");
         }
     }
 

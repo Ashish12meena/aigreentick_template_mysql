@@ -56,6 +56,7 @@ public class TemplateDetailResponseMapper {
                 .mediaUrl(comp.getMediaUrl())
                 .addSecurityRecommendation(comp.getAddSecurityRecommendation())
                 .codeExpirationMinutes(comp.getCodeExpirationMinutes())
+                .hasExpiration(comp.getHasExpiration())
                 .componentOrder(comp.getComponentOrder())
                 .example(mapExampleToDto(comp.getExample()))
                 .buttons(mapButtonsToDto(comp.getButtons()))

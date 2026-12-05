@@ -74,6 +74,7 @@ public class TemplateDetailResultMapper {
                 .mediaUrl(comp.getMediaUrl())
                 .addSecurityRecommendation(comp.getAddSecurityRecommendation())
                 .codeExpirationMinutes(comp.getCodeExpirationMinutes())
+                .hasExpiration(comp.getHasExpiration())
                 .componentOrder(comp.getComponentOrder())
                 .example(mapExample(comp.getExample()))
                 .buttons(mapButtons(comp.getButtons(), links))

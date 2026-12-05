@@ -87,6 +87,9 @@ CREATE TABLE whatsapp_template_components (
 
   code_expiration_minutes INT NULL,
 
+  -- LIMITED_TIME_OFFER only; the offer text is in `text`
+  has_expiration TINYINT(1) NULL,
+
   component_order INT NOT NULL,
 
   created_at DATETIME(6) NOT NULL,
