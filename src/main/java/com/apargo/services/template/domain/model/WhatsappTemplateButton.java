@@ -65,4 +65,24 @@ public class WhatsappTemplateButton {
     protected void onCreate() {
         createdAt = Instant.now();
     }
+
+    /**
+     * The label to store for a button. OTP and COPY_CODE buttons may come without one (the
+     * validator allows it, and Meta's own GET omits it on a COPY_CODE button) because Meta
+     * shows its default. The {@code text} column is NOT NULL, so store that default instead
+     * of null; a null made the insert fail with a misleading 409 CONFLICT. Only the stored
+     * row gets it: the body sent to Meta is written from the request, unchanged.
+     */
+    public static String storedText(ButtonType type, OtpType otpType, String text) {
+        if (text != null && !text.isBlank()) {
+            return text;
+        }
+        if (type == ButtonType.COPY_CODE) {
+            return "Copy offer code";
+        }
+        if (type == ButtonType.OTP) {
+            return otpType == OtpType.COPY_CODE ? "Copy code" : "Autofill";
+        }
+        return text;
+    }
 }

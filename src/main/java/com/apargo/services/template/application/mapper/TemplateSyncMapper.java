@@ -438,7 +438,7 @@ public class TemplateSyncMapper {
             WhatsappTemplateButton btn = new WhatsappTemplateButton();
             btn.setComponent(comp);
             btn.setButtonType(dto.getType());
-            btn.setText(dto.getText());
+            btn.setText(WhatsappTemplateButton.storedText(dto.getType(), dto.getOtpType(), dto.getText()));
             btn.setUrl(dto.getUrl());
             btn.setPhoneNumber(dto.getPhoneNumber());
             btn.setOtpType(dto.getOtpType());
