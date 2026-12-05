@@ -79,16 +79,23 @@ public class UpdateDraftTemplateUseCaseImpl implements UpdateDraftTemplateUseCas
         String payload = MetaTemplateJson.write(templateReq);
         existing.setSubmissionPayload(payload);
 
-        // Step 4: Clear and replace components (orphanRemoval deletes old ones)
+        // Step 4: Remove the old components and variables (orphanRemoval deletes them), and flush
+        // before adding the new ones. Hibernate runs inserts before deletes in one flush, so a new
+        // row with the same key as an old one (the BODY component, a button variable) would hit
+        // uk_template_component / uk_var while the old row is still there: a 409 on every save
+        // of an unchanged draft.
         existing.getComponents().clear();
+        existing.getVariables().clear();
+        commandService.flush();
+
+        // Step 4b: New components
         if (templateReq.getComponents() != null && !templateReq.getComponents().isEmpty()) {
             List<WhatsappTemplateComponent> newComponents = templateMapper
                     .mapComponents(templateReq.getComponents(), existing);
             newComponents.forEach(existing::addComponent);
         }
 
-        // Step 5: Clear and replace variables
-        existing.getVariables().clear();
+        // Step 5: New variables
         if (command.getVariables() != null && !command.getVariables().isEmpty()) {
             List<WhatsappTemplateVariable> newVariables = templateMapper
                     .mapVariables(command.getVariables(), existing);
