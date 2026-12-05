@@ -53,7 +53,8 @@ This applies to every `HEADER` with `format` `IMAGE`, `VIDEO` or `DOCUMENT`, bot
 template's own header and the header of each carousel card.
 
 Meta cannot read a sample image from a URL. `example.headerHandle` must hold the handle
-Meta returns when the file is uploaded to it. A handle looks like `4::aW1hZ2UvanBlZw==:ARb1...`.
+Meta returns when the file is uploaded to it. A handle looks like `4:YmFubmVyLmpwZw==:aW1hZ2UvanBlZw==:ARb1...`: it starts with `4:`. Check only that it is
+not a URL; do not check its exact format.
 
 **Wrong** (what the builder sends today):
 
@@ -64,7 +65,7 @@ Meta returns when the file is uploaded to it. A handle looks like `4::aW1hZ2Uvan
 **Right:**
 
 ```json
-"example": { "headerHandle": ["4::aW1hZ2UvanBlZw==:ARb1..."] }
+"example": { "headerHandle": ["4:YmFubmVyLmpwZw==:aW1hZ2UvanBlZw==:ARb1..."] }
 ```
 
 ### Step 1: upload each file to Meta
@@ -96,7 +97,7 @@ Response:
     "fileName": "banner.jpg",
     "fileSize": 48213,
     "mimeType": "image/jpeg",
-    "mediaUrl": "4::aW1hZ2UvanBlZw==:ARb1...",
+    "mediaUrl": "4:YmFubmVyLmpwZw==:aW1hZ2UvanBlZw==:ARb1...",
     "sessionId": "upload:MTphdHRh..."
   }
 }
@@ -145,7 +146,7 @@ saved and nothing is sent to Meta. There is one entry in `errors[]` for each bad
     {
       "field": "template.components[1].cards[0].components[0].example.headerHandle[0]",
       "code": "META_MEDIA_HANDLE_NOT_UPLOADED",
-      "message": "headerHandle must be the Meta upload handle, not a file URL. Upload the file with POST /api/v1/templates/media and send the data.mediaUrl it returns (it starts with 4::). Got: http://146.88.24.123:8030/..."
+      "message": "headerHandle must be the Meta upload handle, not a file URL. Upload the file with POST /api/v1/templates/media and send the data.mediaUrl it returns (it starts with 4:). Got: http://146.88.24.123:8030/..."
     },
     {
       "field": "template.components[1].cards[1].components[0].example.headerHandle[0]",

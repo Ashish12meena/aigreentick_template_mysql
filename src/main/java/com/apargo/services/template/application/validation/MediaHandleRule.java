@@ -9,7 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * A media header's {@code header_handle} must be the handle Meta's Resumable
- * Upload API returned ({@code 4::aW1h...}), never a file URL. Meta cannot read
+ * Upload API returned ({@code 4:YmFu...:aW1h...:ARb1...}), never a file URL. Meta cannot read
  * a sample from a URL and refuses the template with a vague "invalid media
  * sample" (subcode 2388215) after it has been saved as FAILED.
  *
@@ -65,7 +65,7 @@ public final class MediaHandleRule {
                 violations.add(Violation.of(path + ".example.headerHandle[" + h + "]", CODE,
                         "headerHandle must be the Meta upload handle, not a file URL. Upload the file "
                                 + "with POST /api/v1/templates/media and send the data.mediaUrl it returns "
-                                + "(it starts with 4::). Got: " + handle));
+                                + "(it starts with 4:). Got: " + handle));
             }
         }
     }
