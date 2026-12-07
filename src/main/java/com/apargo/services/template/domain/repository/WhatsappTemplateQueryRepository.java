@@ -85,8 +85,14 @@ public interface WhatsappTemplateQueryRepository extends JpaRepository<WhatsappT
         /**
          * Identity is (wabaId, name, language); projectId is applied as a tenancy
          * filter so one project cannot read another's template even on the same WABA.
+         *
+         * <p>Only the LIVE row is unique ({@code uk_waba_template_live}); DRAFT and FAILED
+         * rows with the same name and language may sit beside it. So this takes the first
+         * row, the live one if there is one ({@code live_flag} 1 sorts before NULL in
+         * descending order), else the newest. A plain single-result finder threw
+         * {@code NonUniqueResultException} on such duplicates and answered 500.
          */
-        Optional<WhatsappTemplate> findByWabaIdAndNameAndLanguageAndProjectId(
+        Optional<WhatsappTemplate> findFirstByWabaIdAndNameAndLanguageAndProjectIdOrderByLiveFlagDescIdDesc(
                         String wabaId, String name, String language, Long projectId);
 
         // ── Existence checks ──

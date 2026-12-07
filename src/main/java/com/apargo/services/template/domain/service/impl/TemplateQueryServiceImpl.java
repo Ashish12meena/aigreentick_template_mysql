@@ -42,7 +42,7 @@ public class TemplateQueryServiceImpl implements TemplateQueryService {
     @Override
     public WhatsappTemplate getByNameLanguageAndWaba(
             Long projectId, String name, String language, String wabaId) {
-        return queryRepo.findByWabaIdAndNameAndLanguageAndProjectId(
+        return queryRepo.findFirstByWabaIdAndNameAndLanguageAndProjectIdOrderByLiveFlagDescIdDesc(
                 wabaId, name, language, projectId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ErrorCode.TEMPLATE_NOT_FOUND,
