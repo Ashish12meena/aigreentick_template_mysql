@@ -19,6 +19,7 @@ import com.apargo.services.template.domain.model.WhatsappTemplate;
 import com.apargo.services.template.domain.repository.SystemTemplateCommandRepository;
 import com.apargo.services.template.domain.repository.WhatsappTemplateCommandRepository;
 import com.apargo.services.template.domain.service.TemplateCommandService;
+import com.apargo.services.template.domain.service.TemplateHistoryRecorder;
 import com.apargo.services.template.domain.service.TemplateQueryService;
 
 import lombok.RequiredArgsConstructor;
@@ -33,10 +34,18 @@ public class TemplateCommandServiceImpl implements TemplateCommandService {
     private final WhatsappTemplateCommandRepository commandRepo;
     private final SystemTemplateCommandRepository systemTemplateCommandRepo;
     private final TemplateQueryService queryService;
+    private final TemplateHistoryRecorder history;
 
     @Override
     public WhatsappTemplate save(WhatsappTemplate template) {
         return commandRepo.save(template);
+    }
+
+    @Override
+    public WhatsappTemplate create(WhatsappTemplate template) {
+        WhatsappTemplate saved = commandRepo.save(template);
+        history.recordCreated(saved);
+        return saved;
     }
 
     @Override
@@ -55,6 +64,7 @@ public class TemplateCommandServiceImpl implements TemplateCommandService {
                     "Template id=%d is no longer a DRAFT (already submitted or deleted)", template.getId()));
         }
         template.setStatus(TemplateStatus.SUBMITTED);
+        history.recordStatus(template, TemplateStatus.DRAFT, null);
     }
 
     @Override
@@ -66,6 +76,8 @@ public class TemplateCommandServiceImpl implements TemplateCommandService {
             return false;
         }
         WhatsappTemplate managed = row.get();
+        TemplateStatus statusBefore = managed.getStatus();
+        TemplateCategory categoryBefore = managed.getCategory();
 
         TemplateStatus status = TemplateStatus.parse(metaStatus).orElse(TemplateStatus.UNKNOWN);
         if (status == TemplateStatus.UNKNOWN || !status.isLive()) {
@@ -93,6 +105,7 @@ public class TemplateCommandServiceImpl implements TemplateCommandService {
         }
 
         commandRepo.saveAndFlush(managed);
+        history.recordStatusAndCategory(managed, statusBefore, categoryBefore, null);
         copyOutcome(managed, template);
         return true;
     }
@@ -104,11 +117,13 @@ public class TemplateCommandServiceImpl implements TemplateCommandService {
             return false;
         }
         WhatsappTemplate managed = row.get();
+        TemplateStatus statusBefore = managed.getStatus();
         managed.setStatus(TemplateStatus.FAILED);
         managed.setRejectionReason(errorMessage);
         managed.setMetaResponse(metaResponse);
 
         commandRepo.saveAndFlush(managed);
+        history.recordStatus(managed, statusBefore, null);
         copyOutcome(managed, template);
         return true;
     }

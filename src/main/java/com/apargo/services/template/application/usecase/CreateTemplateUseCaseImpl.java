@@ -71,7 +71,8 @@ public class CreateTemplateUseCaseImpl implements CreateTemplateUseCase {
         commandService.ensureNoDuplicate(
                 command.getWabaId(), templateReq.getName(), templateReq.getLanguage(), null);
 
-        // Step 2: Build and save - committed when save() returns
+        // Step 2: Build and save - committed when create() returns, with the
+        // template's first status in template_status_history
         String payload = MetaTemplateJson.write(templateReq);
         MediaHandleRule.check(payload);   // clean 422 rather than a FAILED row from Meta
         WhatsappTemplate template = templateMapper.mapToTemplateEntity(
@@ -79,7 +80,7 @@ public class CreateTemplateUseCaseImpl implements CreateTemplateUseCase {
         template.setStatus(command.isDraft() ? TemplateStatus.DRAFT : TemplateStatus.SUBMITTED);
         // Short links (doc 84) are saved with the template, by cascade, in the same commit.
         shortLinks.attach(template, command.getShortLinks());
-        template = commandService.save(template);
+        template = commandService.create(template);
 
         log.info("Template saved as {} id={} project={} components={} variables={}",
                 template.getStatus(), template.getId(), command.getProjectId(),

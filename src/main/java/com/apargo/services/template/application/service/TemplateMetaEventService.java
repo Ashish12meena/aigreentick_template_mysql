@@ -15,6 +15,7 @@ import com.apargo.services.template.domain.enums.TemplateQualityRating;
 import com.apargo.services.template.domain.enums.TemplateStatus;
 import com.apargo.services.template.domain.model.WhatsappTemplate;
 import com.apargo.services.template.domain.service.TemplateCommandService;
+import com.apargo.services.template.domain.service.TemplateHistoryRecorder;
 import com.apargo.services.template.domain.service.TemplateQueryService;
 
 import lombok.RequiredArgsConstructor;
@@ -48,6 +49,7 @@ public class TemplateMetaEventService {
     private final TemplateQueryService queryService;
     private final TemplateCommandService commandService;
     private final TemplateAuditEvents audit;
+    private final TemplateHistoryRecorder history;
 
     public enum Outcome {
         APPLIED,
@@ -109,6 +111,7 @@ public class TemplateMetaEventService {
             commandService.save(row);
             log.info("[META-EVENT] templateId={} metaId={} status {} -> {}",
                     row.getId(), metaTemplateId, before.status(), row.getStatus());
+            history.recordStatus(row, before.status(), rejectionReason(reason, detail));
             audit.templateChangedOnMeta(before, row);
         }
         return Outcome.APPLIED;
@@ -124,8 +127,10 @@ public class TemplateMetaEventService {
         TemplateQualityRating rating = TemplateQualityRating.fromApi(newQualityScore);
         for (WhatsappTemplate row : rows) {
             log.info("[META-EVENT] templateId={} quality {} -> {}", row.getId(), row.getQualityRating(), rating);
+            TemplateQualityRating qualityBefore = row.getQualityRating();
             row.setQualityRating(rating);
             commandService.save(row);
+            history.recordQuality(row, qualityBefore);
         }
         return Outcome.APPLIED;
     }
@@ -154,6 +159,7 @@ public class TemplateMetaEventService {
             row.setCategory(category);
             commandService.save(row);
             log.info("[META-EVENT] templateId={} category {} -> {}", row.getId(), before.category(), category);
+            history.recordCategory(row, before.category());
             audit.templateChangedOnMeta(before, row);
         }
         return Outcome.APPLIED;

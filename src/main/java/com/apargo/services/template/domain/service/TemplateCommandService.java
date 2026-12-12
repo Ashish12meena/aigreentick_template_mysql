@@ -13,6 +13,12 @@ public interface TemplateCommandService {
 
     WhatsappTemplate save(WhatsappTemplate template);
 
+    /**
+     * Saves a template created here (not one imported by a sync) and records
+     * its first status in {@code template_status_history}, in one transaction.
+     */
+    WhatsappTemplate create(WhatsappTemplate template);
+
     List<WhatsappTemplate> saveAll(List<WhatsappTemplate> templates);
 
     // ── Status transitions ──

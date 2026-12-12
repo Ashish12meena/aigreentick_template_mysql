@@ -35,6 +35,7 @@ import com.apargo.services.template.domain.enums.TemplateCategory;
 import com.apargo.services.template.domain.enums.TemplateStatus;
 import com.apargo.services.template.domain.model.WhatsappTemplate;
 import com.apargo.services.template.domain.service.TemplateCommandService;
+import com.apargo.services.template.domain.service.TemplateHistoryRecorder;
 import com.apargo.services.template.domain.service.TemplateQueryService;
 
 import com.apargo.services.template.common.constant.MetaGraph;
@@ -67,6 +68,7 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
     private final MediaSyncService mediaSyncService;
     private final Executor syncExecutor;
     private final TemplateAuditEvents audit;
+    private final TemplateHistoryRecorder history;
 
     /**
      * {@code projectId:wabaId} of every sync queued or running. A second request for the same
@@ -83,7 +85,8 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
             TemplateSyncMapper syncMapper,
             MediaSyncService mediaSyncService,
             @Qualifier(MediaSyncThreadPoolConfig.TEMPLATE_SYNC_EXECUTOR) Executor syncExecutor,
-            TemplateAuditEvents audit) {
+            TemplateAuditEvents audit,
+            TemplateHistoryRecorder history) {
 
         this.accountClient = accountClient;
         this.ftsp = ftsp;
@@ -93,6 +96,7 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
         this.mediaSyncService = mediaSyncService;
         this.syncExecutor = syncExecutor;
         this.audit = audit;
+        this.history = history;
     }
 
     /** {@code beforeUpdate}: audited state of each {@code toUpdate} row before Meta's values were applied, by id. */
@@ -364,6 +368,7 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
             for (WhatsappTemplate updated : categorized.toUpdate()) {
                 TemplateAuditSnapshot before = categorized.beforeUpdate().get(updated.getId());
                 if (before != null) {
+                    history.recordStatusAndCategory(updated, before.status(), before.category(), null);
                     audit.templateChangedOnMeta(before, updated);
                 }
             }

@@ -36,6 +36,7 @@ import com.apargo.services.template.domain.model.WhatsappTemplate;
 import com.apargo.services.template.domain.model.WhatsappTemplateComponent;
 import com.apargo.services.template.domain.model.WhatsappTemplateVariable;
 import com.apargo.services.template.domain.service.TemplateCommandService;
+import com.apargo.services.template.domain.service.TemplateHistoryRecorder;
 import com.apargo.services.template.domain.service.TemplateQueryService;
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -77,6 +78,7 @@ public class EditTemplateUseCaseImpl implements EditTemplateUseCase {
     private final WabaCredentialPort wabaCredentialPort;
     private final FacebookTemplatePort ftp;
     private final TemplateAuditEvents audit;
+    private final TemplateHistoryRecorder history;
     private final TransactionTemplate transactionTemplate;
     private final ShortLinkAttachmentService shortLinks;
 
@@ -154,6 +156,7 @@ public class EditTemplateUseCaseImpl implements EditTemplateUseCase {
         WhatsappTemplate saved = commandService.save(row);
         commandService.flush();
         log.info("Template edited on Meta id={} metaId={} - now PENDING", saved.getId(), saved.getMetaTemplateId());
+        history.recordStatusAndCategory(saved, before.status(), before.category(), null);
 
         // Published only if this transaction commits.
         audit.templateUpdated(before, saved);

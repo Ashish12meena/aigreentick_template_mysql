@@ -24,6 +24,7 @@ import com.apargo.services.template.domain.enums.TemplateCategory;
 import com.apargo.services.template.domain.enums.TemplateStatus;
 import com.apargo.services.template.domain.model.WhatsappTemplate;
 import com.apargo.services.template.domain.repository.WhatsappTemplateCommandRepository;
+import com.apargo.services.template.domain.service.TemplateHistoryRecorder;
 import com.apargo.services.template.domain.service.impl.TemplateCommandServiceImpl;
 import com.apargo.services.template.domain.service.impl.TemplateQueryServiceImpl;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -53,7 +54,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ UpdateDraftTemplateUseCaseImpl.class, TemplateCommandServiceImpl.class,
+@Import({ UpdateDraftTemplateUseCaseImpl.class, TemplateCommandServiceImpl.class, TemplateHistoryRecorder.class,
         TemplateQueryServiceImpl.class, WhatsappTemplateMapper.class, ClickTrackingValidator.class,
         ShortLinkAttachmentService.class, CreateTemplateApiMapper.class })
 @Transactional(propagation = Propagation.NOT_SUPPORTED) // each save commits, as in production
