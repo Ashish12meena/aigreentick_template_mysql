@@ -48,6 +48,7 @@ DROP TABLE IF EXISTS whatsapp_templates;
 DROP TABLE IF EXISTS whatsapp_template_media_uploads;
 DROP TABLE IF EXISTS system_templates;
 DROP TABLE IF EXISTS api_idempotency_keys;
+DROP TABLE IF EXISTS template_status_history;
 
 SET FOREIGN_KEY_CHECKS = 1;
 

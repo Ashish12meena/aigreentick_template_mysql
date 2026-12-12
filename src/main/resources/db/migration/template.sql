@@ -374,3 +374,29 @@ CREATE TABLE api_idempotency_keys (
   INDEX idx_idempotency_created_at (created_at)
 
 ) ENGINE=InnoDB;
+
+-- ANALYTICS HISTORY (doc 98)
+-- 11. template_status_history
+-- One row per real change of a template's STATUS, QUALITY or CATEGORY, with
+-- Meta's reason when it sent one. Written in the same transaction as the
+-- change, from TemplateAuditEvents.templateChangedOnMeta (webhooks,
+-- SubmittedTemplateReconciler, Facebook sync) and templateSubmitted.
+-- Append-only. VARCHAR, not ENUM, so a new Meta value never fails the write.
+-- template_id = whatsapp_templates.id; no foreign key, so history outlives
+-- a deleted template. Entity: TemplateStatusHistory (doc 98 task 1.2).
+CREATE TABLE template_status_history (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+  template_id BIGINT NOT NULL,
+  project_id BIGINT NOT NULL,
+
+  change_type VARCHAR(10) NOT NULL,      -- STATUS / QUALITY / CATEGORY
+  value_before VARCHAR(30) NULL,
+  value_after VARCHAR(30) NULL,
+  reason VARCHAR(1000) NULL,
+
+  changed_at DATETIME(6) NOT NULL,
+
+  INDEX idx_template_changed (template_id, changed_at),
+  INDEX idx_project_changed (project_id, changed_at)
+) ENGINE=InnoDB;
