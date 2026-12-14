@@ -254,6 +254,13 @@ audit:
     await-termination-seconds: ${AUDIT_PUBLISHER_AWAIT_TERMINATION_SECONDS:15}
     thread-name-prefix: ${AUDIT_PUBLISHER_THREAD_NAME_PREFIX:audit-publisher-}
 
+# Analytics reads (doc 98). First day template status history has complete data for; earlier
+# days answer null ("no data"). Set per environment at go-live to the first full day after the
+# recorder started; empty = not recorded yet. Default is dev's: the recorder went live 2026-12-12.
+analytics:
+  counting-since:
+    template-history: ${ANALYTICS_COUNTING_SINCE_TEMPLATE_HISTORY:2026-12-13}
+
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
   # Lists are comma-separated when set from the environment.

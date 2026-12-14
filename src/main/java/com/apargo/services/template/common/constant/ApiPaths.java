@@ -60,6 +60,9 @@ public final class ApiPaths {
     /** Template Library: system-level templates shared by every organization. */
     public static final String TEMPLATE_LIBRARY = API_V1 + "/template-library";
 
+    /** Analytics reports (doc 98): {@code /api/v1/analytics/{subject}}, one frame for every service. */
+    public static final String ANALYTICS = API_V1 + "/analytics";
+
     /** Single library template by id, relative to {@link #TEMPLATE_LIBRARY} / {@link #INTERNAL_TEMPLATE_LIBRARY}. */
     public static final String SYSTEM_TEMPLATE_BY_ID = "/{systemTemplateId}";
 
