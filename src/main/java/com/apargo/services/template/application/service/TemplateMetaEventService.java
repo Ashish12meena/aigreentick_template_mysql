@@ -50,6 +50,7 @@ public class TemplateMetaEventService {
     private final TemplateCommandService commandService;
     private final TemplateAuditEvents audit;
     private final TemplateHistoryRecorder history;
+    private final TemplateMediaCopyService mediaCopy;
 
     public enum Outcome {
         APPLIED,
@@ -113,6 +114,12 @@ public class TemplateMetaEventService {
                     row.getId(), metaTemplateId, before.status(), row.getStatus());
             history.recordStatus(row, before.status(), rejectionReason(reason, detail));
             audit.templateChangedOnMeta(before, row);
+
+            // Meta's GET carries a downloadable URL for the header media only once the template
+            // exists there; keep our own copy so a campaign attaching no media can fall back on it.
+            if (row.getStatus() == TemplateStatus.APPROVED) {
+                mediaCopy.copyAfterCommit(row.getId(), row.getProjectId());
+            }
         }
         return Outcome.APPLIED;
     }

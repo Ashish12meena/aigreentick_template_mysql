@@ -107,6 +107,11 @@ public class TemplateQueryServiceImpl implements TemplateQueryService {
     }
 
     @Override
+    public List<Long> findApprovedIdsMissingMediaCopy(Long projectId, String wabaId) {
+        return queryRepo.findApprovedIdsMissingMediaCopy(projectId, wabaId);
+    }
+
+    @Override
     public List<WhatsappTemplate> findAllByMetaId(String metaTemplateId) {
         if (metaTemplateId == null || metaTemplateId.isBlank())
             return List.of();

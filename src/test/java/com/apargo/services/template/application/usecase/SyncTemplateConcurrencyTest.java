@@ -5,6 +5,7 @@ import com.apargo.services.template.application.mapper.TemplateSyncMapper;
 import com.apargo.services.template.application.port.out.FacebookTemplateSyncPort;
 import com.apargo.services.template.application.port.out.WabaCredentialPort;
 import com.apargo.services.template.application.service.MediaSyncService;
+import com.apargo.services.template.application.service.TemplateMediaCopyService;
 import com.apargo.services.template.common.error.ErrorCode;
 import com.apargo.services.template.common.exception.TemplateSyncBusyException;
 import com.apargo.services.template.domain.service.TemplateCommandService;
@@ -49,7 +50,7 @@ class SyncTemplateConcurrencyTest {
             mock(WabaCredentialPort.class), mock(FacebookTemplateSyncPort.class),
             mock(TemplateQueryService.class), mock(TemplateCommandService.class),
             mock(TemplateSyncMapper.class), mock(MediaSyncService.class), syncPool, audit,
-            mock(TemplateHistoryRecorder.class));
+            mock(TemplateHistoryRecorder.class), mock(TemplateMediaCopyService.class));
 
     @Test
     void aSecondSyncOfTheSameWabaJoinsTheFirstInsteadOfRunningAgain() {

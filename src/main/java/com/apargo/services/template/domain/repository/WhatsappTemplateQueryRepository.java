@@ -73,6 +73,29 @@ public interface WhatsappTemplateQueryRepository extends JpaRepository<WhatsappT
                         Set<String> metaTemplateIds, Long projectId);
 
         /**
+         * Approved templates of one project and WABA with a media header, or a media carousel
+         * card, that has no copy of its media ({@code media_url}). The media copy fills these.
+         */
+        @Query("""
+                        SELECT DISTINCT t.id FROM WhatsappTemplate t
+                        JOIN t.components c
+                        LEFT JOIN c.carouselCards card
+                        LEFT JOIN card.cardComponents cc
+                        WHERE t.projectId = :projectId
+                          AND t.wabaId = :wabaId
+                          AND t.status = 'APPROVED'
+                          AND ((c.componentType = 'HEADER'
+                                AND c.format IN ('IMAGE', 'VIDEO', 'DOCUMENT')
+                                AND (c.mediaUrl IS NULL OR c.mediaUrl = ''))
+                            OR (cc.componentType = 'HEADER'
+                                AND cc.format IN ('IMAGE', 'VIDEO', 'DOCUMENT')
+                                AND (cc.mediaUrl IS NULL OR cc.mediaUrl = '')))
+                        """)
+        List<Long> findApprovedIdsMissingMediaCopy(
+                        @Param("projectId") Long projectId,
+                        @Param("wabaId") String wabaId);
+
+        /**
          * Every live row for one Meta template, across projects; used by the
          * Meta webhook consumer, which knows only Meta's id.
          */

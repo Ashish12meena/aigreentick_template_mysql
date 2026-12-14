@@ -31,7 +31,7 @@ class TemplateMetaEventHistoryTest {
     private final TemplateStatusHistoryRepository historyRepo = mock(TemplateStatusHistoryRepository.class);
     private final TemplateMetaEventService service = new TemplateMetaEventService(queryService,
             mock(TemplateCommandService.class), mock(TemplateAuditEvents.class),
-            new TemplateHistoryRecorder(historyRepo));
+            new TemplateHistoryRecorder(historyRepo), mock(TemplateMediaCopyService.class));
 
     private final WhatsappTemplate row = new WhatsappTemplate();
 

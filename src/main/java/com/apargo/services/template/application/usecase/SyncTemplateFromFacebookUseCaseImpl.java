@@ -31,6 +31,7 @@ import com.apargo.services.template.application.mapper.TemplateSyncMapper;
 import com.apargo.services.template.application.port.out.FacebookTemplateSyncPort;
 import com.apargo.services.template.application.port.out.WabaCredentialPort;
 import com.apargo.services.template.application.service.MediaSyncService;
+import com.apargo.services.template.application.service.TemplateMediaCopyService;
 import com.apargo.services.template.domain.enums.TemplateCategory;
 import com.apargo.services.template.domain.enums.TemplateStatus;
 import com.apargo.services.template.domain.model.WhatsappTemplate;
@@ -69,6 +70,7 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
     private final Executor syncExecutor;
     private final TemplateAuditEvents audit;
     private final TemplateHistoryRecorder history;
+    private final TemplateMediaCopyService mediaCopyService;
 
     /**
      * {@code projectId:wabaId} of every sync queued or running. A second request for the same
@@ -86,7 +88,8 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
             MediaSyncService mediaSyncService,
             @Qualifier(MediaSyncThreadPoolConfig.TEMPLATE_SYNC_EXECUTOR) Executor syncExecutor,
             TemplateAuditEvents audit,
-            TemplateHistoryRecorder history) {
+            TemplateHistoryRecorder history,
+            TemplateMediaCopyService mediaCopyService) {
 
         this.accountClient = accountClient;
         this.ftsp = ftsp;
@@ -97,6 +100,7 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
         this.syncExecutor = syncExecutor;
         this.audit = audit;
         this.history = history;
+        this.mediaCopyService = mediaCopyService;
     }
 
     /** {@code beforeUpdate}: audited state of each {@code toUpdate} row before Meta's values were applied, by id. */
@@ -180,6 +184,14 @@ public class SyncTemplateFromFacebookUseCaseImpl implements SyncTemplateFromFace
 
             // Phase 4: short transaction — connection acquired after Phase 3 completes
             TemplateSyncStats stats = persistChanges(projectId, wabaId, categorized);
+
+            // Phase 5: approved templates still without a copy of their media - created through
+            // our API, or whose copy failed before. Best effort; it never fails the sync.
+            try {
+                mediaCopyService.copyMissingForProject(projectId, wabaId, facebookTemplates);
+            } catch (RuntimeException ex) {
+                log.warn("[SYNC] Media copy step failed for projectId={}: {}", projectId, ex.getMessage(), ex);
+            }
 
             log.info("[SYNC-DONE] projectId={} wabaId={} duration={}ms — inserted={} updated={} deleted={}",
                     projectId, wabaId, System.currentTimeMillis() - totalStart,
