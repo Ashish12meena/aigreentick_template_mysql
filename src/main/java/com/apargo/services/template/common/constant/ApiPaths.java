@@ -51,6 +51,8 @@ public final class ApiPaths {
     /** Submit an existing draft to Meta for review. */
     public static final String TEMPLATE_SUBMIT = "/{templateId}/submit";
 
+    public static final String TEMPLATE_HISTORY = "/{templateId}/history";
+
     /** Pull templates from Meta into the local store. */
     public static final String TEMPLATE_SYNC = "/sync";
 
