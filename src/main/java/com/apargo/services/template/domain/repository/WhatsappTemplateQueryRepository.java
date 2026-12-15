@@ -74,7 +74,8 @@ public interface WhatsappTemplateQueryRepository extends JpaRepository<WhatsappT
 
         /**
          * Approved templates of one project and WABA with a media header, or a media carousel
-         * card, that has no copy of its media ({@code media_url}). The media copy fills these.
+         * card, that has no copy of its media ({@code media_url}), and approved AUTHENTICATION
+         * templates whose BODY or FOOTER lacks the text Meta writes. The media copy fills these.
          */
         @Query("""
                         SELECT DISTINCT t.id FROM WhatsappTemplate t
@@ -89,7 +90,10 @@ public interface WhatsappTemplateQueryRepository extends JpaRepository<WhatsappT
                                 AND (c.mediaUrl IS NULL OR c.mediaUrl = ''))
                             OR (cc.componentType = 'HEADER'
                                 AND cc.format IN ('IMAGE', 'VIDEO', 'DOCUMENT')
-                                AND (cc.mediaUrl IS NULL OR cc.mediaUrl = '')))
+                                AND (cc.mediaUrl IS NULL OR cc.mediaUrl = ''))
+                            OR (t.category = 'AUTHENTICATION'
+                                AND c.componentType IN ('BODY', 'FOOTER')
+                                AND (c.text IS NULL OR c.text = '')))
                         """)
         List<Long> findApprovedIdsMissingMediaCopy(
                         @Param("projectId") Long projectId,

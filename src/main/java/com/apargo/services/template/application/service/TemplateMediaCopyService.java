@@ -1,5 +1,6 @@
 package com.apargo.services.template.application.service;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,8 @@ import com.apargo.services.template.domain.enums.CardComponentFormat;
 import com.apargo.services.template.domain.enums.CardComponentType;
 import com.apargo.services.template.domain.enums.ComponentFormat;
 import com.apargo.services.template.domain.enums.ComponentType;
+import com.apargo.services.template.domain.enums.TemplateCategory;
+import com.apargo.services.template.domain.enums.TemplateStatus;
 import com.apargo.services.template.domain.model.WhatsappTemplate;
 import com.apargo.services.template.domain.model.WhatsappTemplateCarouselCard;
 import com.apargo.services.template.domain.model.WhatsappTemplateCarouselCardComponent;
@@ -40,7 +43,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Keeps our own copy of an approved template's header and carousel-card media.
+ * Keeps our own copy of what only Meta has for an approved template: its header and carousel-card
+ * media, and the text Meta writes for an AUTHENTICATION template.
  *
  * <h2>Why</h2>
  * A campaign that attaches no media falls back to this copy ({@code media_url}). Before this
@@ -55,9 +59,17 @@ import lombok.extern.slf4j.Slf4j;
  * sync does, re-hosts its media through {@link MediaSyncService}, and writes the resulting URLs
  * onto the slots of the stored template that have none.
  *
+ * <h2>Authentication text</h2>
+ * Meta writes an AUTHENTICATION template's BODY and FOOTER itself, in the template's language, and
+ * refuses text from us. So a template created through our API is stored with neither, and the text
+ * is taken from Meta's GET once it is approved. It is never built here: Meta's wording differs per
+ * language and from its own documentation.
+ *
  * <h2>When it runs</h2>
  * <ul>
  *   <li>after the APPROVED webhook commits ({@link #copyAfterCommit})</li>
+ *   <li>for AUTHENTICATION, also when Meta answers a submit with APPROVED directly
+ *       ({@link #copyAuthTextIfApproved})</li>
  *   <li>during every manual sync, for approved templates still without a copy: this is the
  *       backfill for templates approved before this service existed, and the retry for any
  *       copy that failed</li>
@@ -131,8 +143,19 @@ public class TemplateMediaCopyService {
     }
 
     /**
-     * Copies media for every approved template of this project and WABA that still lacks it,
-     * using templates the sync has just fetched from Meta. Runs on the sync's own thread.
+     * For an AUTHENTICATION template Meta reported APPROVED in its own answer to us, so its text does
+     * not depend on the webhook. Other categories keep waiting for the webhook.
+     */
+    public void copyAuthTextIfApproved(WhatsappTemplate template) {
+        if (template.getStatus() == TemplateStatus.APPROVED && isAuthentication(template)) {
+            copyAfterCommit(template.getId(), template.getProjectId());
+        }
+    }
+
+    /**
+     * Copies media and authentication text for every approved template of this project and WABA
+     * that still lacks it, using templates the sync has just fetched from Meta. Runs on the sync's
+     * own thread.
      *
      * @return how many templates got at least one slot filled
      */
@@ -147,7 +170,7 @@ public class TemplateMediaCopyService {
                 byMetaId.put(t.getMetaTemplateId(), t);
             }
         }
-        log.info("[MEDIA-COPY] {} approved template(s) without a media copy in projectId={} - copying",
+        log.info("[MEDIA-COPY] {} approved template(s) missing media or authentication text in projectId={} - copying",
                 ids.size(), projectId);
 
         int copied = 0;
@@ -161,7 +184,7 @@ public class TemplateMediaCopyService {
                 log.warn("[MEDIA-COPY] templateId={} copy failed: {}", id, ex.getMessage());
             }
         }
-        log.info("[MEDIA-COPY] projectId={} copied media for {}/{} template(s)", projectId, copied, ids.size());
+        log.info("[MEDIA-COPY] projectId={} filled {}/{} template(s)", projectId, copied, ids.size());
         return copied;
     }
 
@@ -184,10 +207,11 @@ public class TemplateMediaCopyService {
         // Phase 1: read, short transaction.
         Target target = tx.execute(status -> {
             WhatsappTemplate t = queryService.getDetailByIdAndProject(templateId, projectId);
-            int missing = countMissing(t);
-            return missing == 0 ? null
+            int missingMedia = countMissing(t);
+            int missingText = countMissingAuthText(t);
+            return missingMedia + missingText == 0 ? null
                     : new Target(t.getOrganizationId(), t.getWabaId(), t.getName(), t.getLanguage(),
-                            t.getMetaTemplateId(), missing);
+                            t.getMetaTemplateId(), missingMedia, missingText);
         });
         if (target == null) {
             return 0;
@@ -209,27 +233,30 @@ public class TemplateMediaCopyService {
 
         WhatsappTemplate copy = syncMapper.fromFacebookTemplate(
                 metaTemplate, projectId, target.organizationId(), target.wabaId());
-        mediaSyncService.resolveMediaForTemplate(copy, target.organizationId(), projectId, target.wabaId());
+        if (target.missingMedia() > 0) {
+            mediaSyncService.resolveMediaForTemplate(copy, target.organizationId(), projectId, target.wabaId());
+        }
 
         String headerUrl = headerUrl(copy);
         Map<Integer, String> cardUrls = cardUrls(copy);
-        if (headerUrl == null && cardUrls.isEmpty()) {
-            log.warn("[MEDIA-COPY] templateId={} - no media could be re-hosted from Meta", templateId);
+        Map<ComponentType, String> authText = target.missingText() > 0 ? authText(copy) : Map.of();
+        if (headerUrl == null && cardUrls.isEmpty() && authText.isEmpty()) {
+            log.warn("[MEDIA-COPY] templateId={} - Meta returned no usable media or text", templateId);
             return 0;
         }
 
         // Phase 3: write, short transaction, only into slots still empty.
         Integer filled = tx.execute(status -> {
             WhatsappTemplate t = queryService.getDetailByIdAndProject(templateId, projectId);
-            int n = fill(t, headerUrl, cardUrls);
+            int n = fill(t, headerUrl, cardUrls) + fillAuthText(t, authText);
             if (n > 0) {
                 commandService.save(t);
             }
             return n;
         });
         int result = filled == null ? 0 : filled;
-        log.info("[MEDIA-COPY] templateId={} name={} filled {}/{} media slot(s)",
-                templateId, target.name(), result, target.missing());
+        log.info("[MEDIA-COPY] templateId={} name={} filled {}/{} slot(s)",
+                templateId, target.name(), result, target.missingMedia() + target.missingText());
         return result;
     }
 
@@ -306,6 +333,52 @@ public class TemplateMediaCopyService {
         return filled;
     }
 
+    /** BODY and FOOTER of an AUTHENTICATION template that have no text. */
+    static int countMissingAuthText(WhatsappTemplate t) {
+        if (!isAuthentication(t) || t.getComponents() == null) {
+            return 0;
+        }
+        return (int) t.getComponents().stream()
+                .filter(c -> isMetaWritten(c) && isBlank(c.getText()))
+                .count();
+    }
+
+    /** Fills empty BODY / FOOTER texts of an AUTHENTICATION {@code t} with Meta's. */
+    static int fillAuthText(WhatsappTemplate t, Map<ComponentType, String> authText) {
+        if (authText.isEmpty() || !isAuthentication(t) || t.getComponents() == null) {
+            return 0;
+        }
+        int filled = 0;
+        for (WhatsappTemplateComponent comp : t.getComponents()) {
+            String text = isMetaWritten(comp) ? authText.get(comp.getComponentType()) : null;
+            if (text != null && isBlank(comp.getText())) {
+                comp.setText(text);
+                filled++;
+            }
+        }
+        return filled;
+    }
+
+    private static Map<ComponentType, String> authText(WhatsappTemplate copy) {
+        Map<ComponentType, String> texts = new EnumMap<>(ComponentType.class);
+        if (copy.getComponents() != null) {
+            for (WhatsappTemplateComponent comp : copy.getComponents()) {
+                if (isMetaWritten(comp) && !isBlank(comp.getText())) {
+                    texts.put(comp.getComponentType(), comp.getText());
+                }
+            }
+        }
+        return texts;
+    }
+
+    private static boolean isAuthentication(WhatsappTemplate t) {
+        return t.getCategory() == TemplateCategory.AUTHENTICATION;
+    }
+
+    private static boolean isMetaWritten(WhatsappTemplateComponent comp) {
+        return comp.getComponentType() == ComponentType.BODY || comp.getComponentType() == ComponentType.FOOTER;
+    }
+
     private static String headerUrl(WhatsappTemplate copy) {
         if (copy.getComponents() == null) {
             return null;
@@ -367,6 +440,6 @@ public class TemplateMediaCopyService {
     }
 
     private record Target(Long organizationId, String wabaId, String name, String language,
-            String metaTemplateId, int missing) {
+            String metaTemplateId, int missingMedia, int missingText) {
     }
 }

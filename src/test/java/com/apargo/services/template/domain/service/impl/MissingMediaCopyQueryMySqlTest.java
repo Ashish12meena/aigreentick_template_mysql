@@ -76,16 +76,47 @@ class MissingMediaCopyQueryMySqlTest {
         assertThat(service.findApprovedIdsMissingMediaCopy(999L, WABA)).isEmpty();
     }
 
+    @Test
+    void approvedAuthenticationTemplatesWithoutMetasTextAreFound() {
+        long bodyMissing = saveAuth("auth_body", TemplateStatus.APPROVED, text(ComponentType.BODY, null));
+        long footerMissing = saveAuth("auth_footer", TemplateStatus.APPROVED,
+                text(ComponentType.BODY, "x"), text(ComponentType.FOOTER, ""));
+
+        saveAuth("auth_complete", TemplateStatus.APPROVED,
+                text(ComponentType.BODY, "x"), text(ComponentType.BUTTONS, null), text(ComponentType.FOOTER, "y"));
+        saveAuth("auth_pending", TemplateStatus.PENDING, text(ComponentType.BODY, null));
+        save("marketing_no_body_text", TemplateStatus.APPROVED, text(ComponentType.BODY, null));
+
+        assertThat(service.findApprovedIdsMissingMediaCopy(PROJECT, WABA))
+                .containsExactlyInAnyOrder(bodyMissing, footerMissing);
+    }
+
     // ── Fixtures ──
 
+    private static WhatsappTemplateComponent text(ComponentType type, String text) {
+        WhatsappTemplateComponent c = new WhatsappTemplateComponent();
+        c.setComponentType(type);
+        c.setText(text);
+        return c;
+    }
+
+    private long saveAuth(String name, TemplateStatus status, WhatsappTemplateComponent... components) {
+        return save(name, status, TemplateCategory.AUTHENTICATION, components);
+    }
+
     private long save(String name, TemplateStatus status, WhatsappTemplateComponent... components) {
+        return save(name, status, TemplateCategory.MARKETING, components);
+    }
+
+    private long save(String name, TemplateStatus status, TemplateCategory category,
+            WhatsappTemplateComponent... components) {
         WhatsappTemplate t = new WhatsappTemplate();
         t.setOrganizationId(55L);
         t.setProjectId(PROJECT);
         t.setWabaId(WABA);
         t.setName(name);
         t.setLanguage("en");
-        t.setCategory(TemplateCategory.MARKETING);
+        t.setCategory(category);
         t.setStatus(status);
         t.setComponents(new ArrayList<>());
         int order = 0;

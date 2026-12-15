@@ -63,6 +63,7 @@ public class SubmittedTemplateReconciler {
     private final WabaCredentialPort wabaCredentialPort;
     private final FacebookTemplateSyncPort facebookSyncPort;
     private final TemplateAuditEvents audit;
+    private final TemplateMediaCopyService mediaCopy;
 
     public ReconcileSubmittedResult reconcile(ReconcileSubmittedCommand command) {
         Instant now = Instant.now();
@@ -138,6 +139,7 @@ public class SubmittedTemplateReconciler {
                 log.info("[RECONCILE] templateId={} found on Meta metaId={} status={}",
                         template.getId(), metaId, template.getStatus());
                 audit.templateChangedOnMeta(before, template);
+                mediaCopy.copyAuthTextIfApproved(template);
             }
             return changed ? Outcome.ACCEPTED : Outcome.UNRESOLVED;
         }

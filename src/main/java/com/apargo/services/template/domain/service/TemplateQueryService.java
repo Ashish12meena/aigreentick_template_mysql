@@ -40,7 +40,7 @@ public interface TemplateQueryService {
 
     List<WhatsappTemplate> findAllByMetaIds(Set<String> metaIds, Long projectId);
 
-    /** Approved templates of this project and WABA with a media slot that has no copy of its media. */
+    /** Approved templates of this project and WABA with a media slot that has no copy of its media, or no authentication text. */
     List<Long> findApprovedIdsMissingMediaCopy(Long projectId, String wabaId);
 
     /** Rows for one Meta template id in any project; empty for a blank id. */

@@ -31,6 +31,7 @@ import com.apargo.services.template.domain.enums.CardComponentFormat;
 import com.apargo.services.template.domain.enums.CardComponentType;
 import com.apargo.services.template.domain.enums.ComponentFormat;
 import com.apargo.services.template.domain.enums.ComponentType;
+import com.apargo.services.template.domain.enums.TemplateCategory;
 import com.apargo.services.template.domain.enums.TemplateStatus;
 import com.apargo.services.template.domain.model.WhatsappTemplate;
 import com.apargo.services.template.domain.model.WhatsappTemplateCarouselCard;
@@ -176,7 +177,87 @@ class TemplateMediaCopyServiceTest {
         verify(facebookPort, never()).getAllTemplates(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
+    // ── Authentication text ──
+
+    /** Meta's real answer for an en template with a 10 minute expiry (dev, 2026-12-15). */
+    private static final String AUTH_ON_META = """
+            {"id":"meta-6","name":"testing_6","language":"en","status":"APPROVED","category":"AUTHENTICATION",
+             "components":[
+               {"type":"BODY","text":"*{{1}}* is your verification code. For your security, do not share this code.",
+                "add_security_recommendation":true,"example":{"body_text":[["123456"]]}},
+               {"type":"FOOTER","text":"Expires in 10 minutes.","code_expiration_minutes":10},
+               {"type":"BUTTONS","buttons":[{"type":"URL","text":"Copy Code",
+                "url":"https://www.whatsapp.com/otp/code/?otp_type=COPY_CODE&code=otp{{1}}"}]}]}""";
+
+    @Test
+    void anApprovedAuthenticationTemplateGetsTheTextMetaWrote() throws Exception {
+        WhatsappTemplate stored = authTemplate(null, null);
+        when(queryService.getDetailByIdAndProject(3692L, 798L)).thenReturn(stored);
+        metaReturns("{\"data\":[" + AUTH_ON_META + "]}");
+
+        service.copyAuthTextIfApproved(stored);
+
+        assertThat(stored.getComponents()).extracting(WhatsappTemplateComponent::getText).containsExactly(
+                "*{{1}}* is your verification code. For your security, do not share this code.",
+                null,
+                "Expires in 10 minutes.");
+        verify(commandService).save(stored);
+        verify(mediaSyncService, never()).resolveMediaForTemplate(any(), anyLong(), anyLong(), anyString());
+    }
+
+    @Test
+    void authenticationTextAlreadyStoredIsKept() {
+        WhatsappTemplate stored = authTemplate("kept", null);
+        when(queryService.getDetailByIdAndProject(3692L, 798L)).thenReturn(stored);
+
+        assertThat(service.copy(3692L, 798L, metaId -> metaTemplate(AUTH_ON_META))).isEqualTo(1);
+
+        assertThat(stored.getComponents()).extracting(WhatsappTemplateComponent::getText)
+                .containsExactly("kept", null, "Expires in 10 minutes.");
+    }
+
+    @Test
+    void onlyAnApprovedAuthenticationTemplateIsCopiedFromMetasDirectAnswer() {
+        WhatsappTemplate pending = authTemplate(null, null);
+        pending.setStatus(TemplateStatus.PENDING);
+        service.copyAuthTextIfApproved(pending);
+
+        WhatsappTemplate marketing = headerTemplate(null);
+        marketing.setCategory(TemplateCategory.MARKETING);
+        service.copyAuthTextIfApproved(marketing);
+
+        verify(queryService, never()).getDetailByIdAndProject(anyLong(), anyLong());
+    }
+
+    @Test
+    void aMissingBodyTextOfAnotherCategoryIsNotTouched() {
+        WhatsappTemplate stored = authTemplate(null, null);
+        stored.setCategory(TemplateCategory.UTILITY);
+        when(queryService.getDetailByIdAndProject(3692L, 798L)).thenReturn(stored);
+
+        assertThat(service.copy(3692L, 798L, metaId -> metaTemplate(AUTH_ON_META))).isZero();
+        verify(commandService, never()).save(any());
+    }
+
     // ── Fixtures ──
+
+    /** As our create API stores it: settings only, BODY / BUTTONS / FOOTER. */
+    private static WhatsappTemplate authTemplate(String bodyText, String footerText) {
+        WhatsappTemplate t = base();
+        t.setCategory(TemplateCategory.AUTHENTICATION);
+        WhatsappTemplateComponent body = new WhatsappTemplateComponent();
+        body.setComponentType(ComponentType.BODY);
+        body.setAddSecurityRecommendation(true);
+        body.setText(bodyText);
+        WhatsappTemplateComponent buttons = new WhatsappTemplateComponent();
+        buttons.setComponentType(ComponentType.BUTTONS);
+        WhatsappTemplateComponent footer = new WhatsappTemplateComponent();
+        footer.setComponentType(ComponentType.FOOTER);
+        footer.setCodeExpirationMinutes(10);
+        footer.setText(footerText);
+        t.setComponents(new ArrayList<>(List.of(body, buttons, footer)));
+        return t;
+    }
 
     private void metaReturns(String json) throws Exception {
         JsonNode body = FacebookJsonMapper.mapper().readTree(json);

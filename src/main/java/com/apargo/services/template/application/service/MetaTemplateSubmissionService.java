@@ -64,6 +64,7 @@ public class MetaTemplateSubmissionService {
     private final WabaCredentialPort wabaCredentialPort;
     private final FacebookTemplatePort ftp;
     private final TemplateAuditEvents audit;
+    private final TemplateMediaCopyService mediaCopy;
 
     /**
      * @param template a template already committed with status SUBMITTED
@@ -154,6 +155,7 @@ public class MetaTemplateSubmissionService {
         log.info("Template submitted to Meta: templateId={} metaId={} status={}",
                 template.getId(), metaTemplateId, template.getStatus());
         audit.templateSubmitted(before, template, SubmissionOutcome.ACCEPTED);
+        mediaCopy.copyAuthTextIfApproved(template);
         return templateMapper.mapToTemplateResponse(template);
     }
 
