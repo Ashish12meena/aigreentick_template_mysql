@@ -35,13 +35,13 @@ Headers: as on every template call (organization and project are required)
 
 ---
 
-## 2. `null` means "no data"
+## 2. A missing field means "no data"
 
 We started recording template history recently.
 
-- Days before `countingSince` come back as `null`. Show them as "No data", not 0.
-- `totals` and `comparison` are `null` when their stretch starts before `countingSince`.
-- When `countingSince` itself is `null`, nothing has been recorded yet.
+- This service leaves empty fields out instead of sending `null`. Days before `countingSince` have only `date`. Show them as "No data", not 0.
+- `totals` is `{}`, and `comparison` has only its dates, when their stretch starts before `countingSince`.
+- When `countingSince` itself is missing, nothing has been recorded yet.
 
 ---
 
