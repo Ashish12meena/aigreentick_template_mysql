@@ -91,6 +91,12 @@
             <artifactId>spring-kafka</artifactId>
         </dependency>
 
+        <!-- In-process cache of Meta's template figures (doc 98 task 5.2). Version managed by the parent. -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>

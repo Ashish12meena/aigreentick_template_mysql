@@ -2,6 +2,7 @@ package com.apargo.services.template.infrastructure.client.account;
 
 import com.apargo.services.template.application.dto.TenantScope;
 import com.apargo.services.template.application.dto.client.AccessTokenIdentifier;
+import com.apargo.services.template.application.dto.client.TemplateInsightsAccess;
 import com.apargo.services.template.application.dto.client.WhatsappAccountCredentials;
 import com.apargo.services.template.application.port.out.WabaCredentialPort;
 import com.apargo.services.template.common.constant.ApiHeaders;
@@ -78,8 +79,15 @@ public class WabaCredentialAdapter implements WabaCredentialPort {
         return mapper.toWhatsappAccountCredentials(fetchResponse(wabaId, tenant));
     }
 
+    @Override
+    public TemplateInsightsAccess getTemplateInsightsAccess(String wabaId, TenantScope tenant) {
+        WabaCredentialsResponse response = fetchResponse(wabaId, tenant);
+        return new TemplateInsightsAccess(response.getWabaAccountId(), response.getAccessToken(),
+                response.getTemplateInsightsEnabledAt(), response.getCurrency());
+    }
+
     /**
-     * The single HTTP call both public methods share.
+     * The single HTTP call every public method shares.
      *
      * <p>The internal API key and the correlation header are attached
      * centrally by {@link WebClientConfig}, not here — every internal call

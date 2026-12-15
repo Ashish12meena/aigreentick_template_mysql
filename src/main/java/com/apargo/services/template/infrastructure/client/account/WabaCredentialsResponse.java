@@ -1,5 +1,7 @@
 package com.apargo.services.template.infrastructure.client.account;
 
+import java.time.Instant;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -41,6 +43,12 @@ public class WabaCredentialsResponse {
 
     /** Decrypted Meta access token. Treat as a secret; never log it. */
     private String accessToken;
+
+    /** When Meta's template insights were switched on; null when not, or from an older waba build. */
+    private Instant templateInsightsEnabledAt;
+
+    /** The WABA's currency at Meta. */
+    private String currency;
 
     /** META_DIRECT or a BSP code such as PINNACLE (waba R1, doc 47). Absent from older waba builds. */
     private String provider;

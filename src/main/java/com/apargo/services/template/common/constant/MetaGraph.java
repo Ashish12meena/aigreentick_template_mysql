@@ -26,6 +26,9 @@ public final class MetaGraph {
 
         /** {@code /{appId}/uploads}: start a resumable upload session. */
         public static final String UPLOADS = "uploads";
+
+        /** {@code /{wabaId}/template_analytics}: sent, delivered, read, clicks and cost per template. */
+        public static final String TEMPLATE_ANALYTICS = "template_analytics";
     }
 
     /** Query parameters. */
@@ -46,6 +49,44 @@ public final class MetaGraph {
         public static final String FILE_LENGTH = "file_length";
         public static final String FILE_TYPE = "file_type";
         public static final String ACCESS_TOKEN = "access_token";
+    }
+
+    /**
+     * {@code template_analytics}: its parameters, and the fields of its answer
+     * ({@code data[].data_points[]}).
+     */
+    public static final class TemplateAnalytics {
+
+        private TemplateAnalytics() {
+        }
+
+        public static final String START = "start";
+        public static final String END = "end";
+        public static final String GRANULARITY = "granularity";
+        public static final String GRANULARITY_DAILY = "DAILY";
+        public static final String METRIC_TYPES = "metric_types";
+        public static final String METRICS = "SENT,DELIVERED,READ,CLICKED,COST";
+        public static final String TEMPLATE_IDS = "template_ids";
+        /** With it, {@code start} and {@code end} must be {@code yyyy-MM-dd}. */
+        public static final String USE_WABA_TIMEZONE = "use_waba_timezone";
+
+        public static final String WABA_TIMEZONE = "waba_timezone";
+        public static final String DATA_POINTS = "data_points";
+        public static final String SENT = "sent";
+        public static final String DELIVERED = "delivered";
+        public static final String READ = "read";
+        public static final String CLICKED = "clicked";
+        public static final String COST = "cost";
+        public static final String TYPE = "type";
+        public static final String BUTTON_CONTENT = "button_content";
+        public static final String COUNT = "count";
+        public static final String VALUE = "value";
+
+        public static final String CLICK_QUICK_REPLY = "quick_reply_button";
+        public static final String CLICK_URL = "url_button";
+        /** Different people who tapped the link that day. */
+        public static final String CLICK_URL_UNIQUE = "unique_url_button";
+        public static final String COST_AMOUNT_SPENT = "amount_spent";
     }
 
     /** Request headers specific to Meta. */

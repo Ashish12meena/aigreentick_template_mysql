@@ -260,6 +260,10 @@ audit:
 analytics:
   counting-since:
     template-history: ${ANALYTICS_COUNTING_SINCE_TEMPLATE_HISTORY:2026-12-13}
+  # Meta's own figures per template (task 5.2): one Graph call per template and period, kept this long.
+  meta-figures:
+    cache-ttl: ${ANALYTICS_META_FIGURES_CACHE_TTL:1h}
+    cache-max-entries: ${ANALYTICS_META_FIGURES_CACHE_MAX:2000}
 
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:*}

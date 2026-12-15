@@ -53,6 +53,9 @@ public final class ApiPaths {
 
     public static final String TEMPLATE_HISTORY = "/{templateId}/history";
 
+    /** Meta's own figures for one template: clicks per button and cost (doc 98 task 5.2). */
+    public static final String TEMPLATE_META_ANALYTICS = "/{templateId}/meta-analytics";
+
     /** Pull templates from Meta into the local store. */
     public static final String TEMPLATE_SYNC = "/sync";
 

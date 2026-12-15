@@ -1,6 +1,7 @@
 package com.apargo.services.template.application.port.out;
 
 import com.apargo.services.template.application.dto.client.AccessTokenIdentifier;
+import com.apargo.services.template.application.dto.client.TemplateInsightsAccess;
 import com.apargo.services.template.application.dto.client.WhatsappAccountCredentials;
 import com.apargo.services.template.application.dto.TenantScope;
 
@@ -19,4 +20,10 @@ public interface WabaCredentialPort {
     AccessTokenIdentifier getWhatsappAccountWabaAccessToken(String wabaId, TenantScope tenant);
 
     WhatsappAccountCredentials getWhatsappAccountAppAccessToken(String wabaId, TenantScope tenant);
+
+    /**
+     * The Meta token and the template-insights opt-in of {@code wabaId}. Always Meta, never a BSP:
+     * like every read, {@code template_analytics} is asked with the WABA's Meta token.
+     */
+    TemplateInsightsAccess getTemplateInsightsAccess(String wabaId, TenantScope tenant);
 }

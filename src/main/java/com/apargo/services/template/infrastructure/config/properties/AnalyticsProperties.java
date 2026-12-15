@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.Duration;
 import java.time.LocalDate;
 
 /**
@@ -19,6 +20,18 @@ import java.time.LocalDate;
 public class AnalyticsProperties {
 
     private CountingSince countingSince = new CountingSince();
+
+    private MetaFigures metaFigures = new MetaFigures();
+
+    /** The cache in front of Meta's {@code template_analytics} (doc 98 task 5.2). */
+    @Getter
+    @Setter
+    public static class MetaFigures {
+
+        private Duration cacheTtl = Duration.ofHours(1);
+
+        private long cacheMaxEntries = 2000;
+    }
 
     @Getter
     @Setter
