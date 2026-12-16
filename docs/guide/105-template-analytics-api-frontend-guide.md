@@ -43,7 +43,7 @@ GET /api/v1/analytics/template-approvals?period=7D&timezone=Asia/Kolkata
   "qualityChanges": [],
   "categoryChanges": [ { "changedAt": "2026-12-14T11:00:00Z", "templateId": 3685, "templateName": "welcome", "language": "en",
                          "changeType": "CATEGORY", "valueBefore": "UTILITY", "valueAfter": "MARKETING" } ],
-  "countingSince": "2026-12-13", "asOf": "2026-12-20T12:00:00Z"
+  "asOf": "2026-12-20T12:00:00Z"
 }
 ```
 
@@ -55,7 +55,7 @@ GET /api/v1/analytics/template-approvals?period=7D&timezone=Asia/Kolkata
 | Why templates were rejected | `rejectionReasons` (10 at most) |
 | Lists of changes | `qualityChanges`, `categoryChanges` (same fields) |
 
-- **No data yet:** recording started on `countingSince`. Earlier days have only `date`, and `totals` is `{}` when the period starts before it. Show "No data", not 0.
+- **No data yet:** days before we started recording have only `date`, and `totals` is `{}` when the period includes such days. Show "No data", not 0.
 - `approvalRate` is missing on days with no approval and no rejection.
 
 ---

@@ -39,9 +39,8 @@ Headers: as on every template call (organization and project are required)
 
 We started recording template history recently.
 
-- This service leaves empty fields out instead of sending `null`. Days before `countingSince` have only `date`. Show them as "No data", not 0.
-- `totals` is `{}`, and `comparison` has only its dates, when their stretch starts before `countingSince`.
-- When `countingSince` itself is missing, nothing has been recorded yet.
+- This service leaves empty fields out instead of sending `null`. Days before we started have only `date`. Show them as "No data", not 0.
+- `totals` is `{}`, and `comparison` has only its dates, when their stretch starts before that.
 
 ---
 
@@ -62,7 +61,6 @@ We started recording template history recently.
                          "language": "en", "changeType": "QUALITY", "valueBefore": "GREEN", "valueAfter": "YELLOW" } ],
   "categoryChanges": [ { "changedAt": "2026-12-19T11:00:00Z", "templateId": 11, "templateName": "welcome",
                          "language": "en", "changeType": "CATEGORY", "valueBefore": "UTILITY", "valueAfter": "MARKETING" } ],
-  "countingSince": "2026-12-13",
   "asOf": "2026-12-20T12:00:00Z"
 }
 ```

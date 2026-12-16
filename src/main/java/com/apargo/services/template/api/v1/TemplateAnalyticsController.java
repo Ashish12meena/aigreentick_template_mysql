@@ -48,9 +48,9 @@ public class TemplateAnalyticsController {
                     + "counts requests Meta refused outright (not a review rejection, not in approvalRate). "
                     + "approvalRate = approved ÷ (approved + rejected) × 100. rejectionReasons are Meta's "
                     + "reasons, most frequent first. qualityChanges and categoryChanges list each change with "
-                    + "the template's name. Each event counts on the day it was recorded. History is recorded "
-                    + "from countingSince: earlier days are null (no data), and totals or comparison are null "
-                    + "when their stretch starts before it.\n\nPeriod: period=TODAY, 7D, 30D or 90D (default "
+                    + "the template's name. Each event counts on the day it was recorded. Days before "
+                    + "history was recorded are null (no data), and totals or comparison are null "
+                    + "when their stretch starts before then.\n\nPeriod: period=TODAY, 7D, 30D or 90D (default "
                     + "30D), or from and to (yyyy-MM-dd, both inclusive, at most 92 days; they win over "
                     + "period). timezone: the IANA zone the days are counted in (the project's, from messaging "
                     + "settings); UTC when not sent; returned as timezone.")

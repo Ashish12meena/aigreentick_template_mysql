@@ -20,21 +20,21 @@ public record TemplateApprovalsResponse(
         String timezone,
         LocalDate from,
         LocalDate to,
-        @Schema(description = "Fields null when the period starts before countingSince") ApprovalCounts totals,
+        @Schema(description = "Fields null when the period starts before history was recorded")
+        ApprovalCounts totals,
         Comparison comparison,
-        @Schema(description = "Every day of the period; fields null before countingSince") List<ApprovalCounts> series,
+        @Schema(description = "Every day of the period; fields null before history was recorded")
+        List<ApprovalCounts> series,
         @Schema(description = "Meta's reasons for rejections in the period, most frequent first, at most 10")
         List<ReasonCount> rejectionReasons,
         @Schema(description = "Template quality changes in the period, oldest first") List<TemplateChange> qualityChanges,
         @Schema(description = "Template category changes in the period, oldest first")
         List<TemplateChange> categoryChanges,
-        @Schema(description = "First day of recorded history. Earlier days are null; null here means nothing "
-                + "recorded yet", example = "2026-12-13") LocalDate countingSince,
         Instant asOf) {
 
     @Schema(name = "AnalyticsTemplateApprovalsComparison", description = "The same number of days just before 'from'")
     public record Comparison(LocalDate previousFrom, LocalDate previousTo,
-                             @Schema(description = "null when that stretch starts before countingSince")
+                             @Schema(description = "null when that stretch starts before history was recorded")
                              Long submitted, Long approved, Long rejected, Double approvalRate,
                              @Schema(description = "Change of approvalRate in percentage points")
                              Double approvalRateChangePts) {
@@ -48,7 +48,6 @@ public record TemplateApprovalsResponse(
         return new TemplateApprovalsResponse(r.period(), r.timezone(), r.from(), r.to(), r.totals(),
                 new Comparison(r.previousFrom(), r.previousTo(), p.submitted(), p.approved(), p.rejected(),
                         p.approvalRate(), pts),
-                r.series(), r.rejectionReasons(), r.qualityChanges(), r.categoryChanges(), r.countingSince(),
-                r.asOf());
+                r.series(), r.rejectionReasons(), r.qualityChanges(), r.categoryChanges(), r.asOf());
     }
 }
