@@ -398,5 +398,6 @@ CREATE TABLE template_status_history (
   changed_at DATETIME(6) NOT NULL,
 
   INDEX idx_template_changed (template_id, changed_at),
-  INDEX idx_project_changed (project_id, changed_at)
+  INDEX idx_project_changed (project_id, changed_at),
+  INDEX idx_type_changed (change_type, changed_at, template_id)   -- system view, doc 107
 ) ENGINE=InnoDB;

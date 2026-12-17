@@ -41,13 +41,18 @@ public record TemplateApprovalsResponse(
     }
 
     public static TemplateApprovalsResponse of(ApprovalReport r) {
-        ApprovalCounts p = r.previous();
-        Double pts = r.totals().approvalRate() == null || p.approvalRate() == null ? null
-                : BigDecimal.valueOf(r.totals().approvalRate() - p.approvalRate())
-                .setScale(1, RoundingMode.HALF_UP).doubleValue();
         return new TemplateApprovalsResponse(r.period(), r.timezone(), r.from(), r.to(), r.totals(),
-                new Comparison(r.previousFrom(), r.previousTo(), p.submitted(), p.approved(), p.rejected(),
-                        p.approvalRate(), pts),
+                comparison(r.totals(), r.previousFrom(), r.previousTo(), r.previous()),
                 r.series(), r.rejectionReasons(), r.qualityChanges(), r.categoryChanges(), r.asOf());
+    }
+
+    /** The previous stretch and the change of the approval rate; the admin report uses it too. */
+    static Comparison comparison(ApprovalCounts totals, LocalDate previousFrom, LocalDate previousTo,
+                                 ApprovalCounts p) {
+        Double pts = totals.approvalRate() == null || p.approvalRate() == null ? null
+                : BigDecimal.valueOf(totals.approvalRate() - p.approvalRate())
+                .setScale(1, RoundingMode.HALF_UP).doubleValue();
+        return new Comparison(previousFrom, previousTo, p.submitted(), p.approved(), p.rejected(),
+                p.approvalRate(), pts);
     }
 }

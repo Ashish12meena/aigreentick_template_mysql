@@ -141,7 +141,8 @@ public class TemplateApprovalAnalyticsService implements TemplateApprovalAnalyti
                 && BACK_TO_REVIEW_FROM.contains(row.getValueBefore()));
     }
 
-    private static List<ReasonCount> reasons(List<TemplateStatusHistory> rows) {
+    /** Meta's rejection reasons, most frequent first, at most {@value #TOP_REASONS}. */
+    static List<ReasonCount> reasons(List<TemplateStatusHistory> rows) {
         Map<String, Long> byReason = new LinkedHashMap<>();
         rows.stream()
                 .filter(r -> STATUS.equals(r.getChangeType()) && "REJECTED".equals(r.getValueAfter()))

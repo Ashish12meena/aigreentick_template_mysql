@@ -25,7 +25,9 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "template_status_history", indexes = {
         @Index(name = "idx_template_changed", columnList = "template_id, changed_at"),
-        @Index(name = "idx_project_changed", columnList = "project_id, changed_at")
+        @Index(name = "idx_project_changed", columnList = "project_id, changed_at"),
+        // System view (doc 107): every status change in a period, all projects.
+        @Index(name = "idx_type_changed", columnList = "change_type, changed_at, template_id")
 })
 @Getter
 @Builder

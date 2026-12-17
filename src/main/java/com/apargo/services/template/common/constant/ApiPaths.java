@@ -68,6 +68,12 @@ public final class ApiPaths {
     /** Analytics reports (doc 98): {@code /api/v1/analytics/{subject}}, one frame for every service. */
     public static final String ANALYTICS = API_V1 + "/analytics";
 
+    /**
+     * System analytics across all organizations (doc 107): no tenant headers. The gateway routes
+     * it for system admins only.
+     */
+    public static final String ADMIN_ANALYTICS = API_V1 + "/admin/analytics";
+
     /** Single library template by id, relative to {@link #TEMPLATE_LIBRARY} / {@link #INTERNAL_TEMPLATE_LIBRARY}. */
     public static final String SYSTEM_TEMPLATE_BY_ID = "/{systemTemplateId}";
 
