@@ -71,7 +71,7 @@ class AdminTemplateAnalyticsJdbcAdapterMySqlTest {
         save(101, "STATUS", "2026-12-13T23:59:59.999999Z", "DRAFT", "SUBMITTED", null);    // before from
         save(101, "STATUS", "2026-12-21T00:00:00Z", "SUBMITTED", "APPROVED", null);        // at to: out
 
-        List<StatusChange> all = adapter.statusChanges(null, FROM, TO);
+        List<StatusChange> all = adapter.statusChanges(null, null, FROM, TO);
 
         assertThat(all).containsExactly(
                 new StatusChange(5L, Instant.parse("2026-12-14T00:00:00Z"), "DRAFT", "SUBMITTED", null),
@@ -88,10 +88,23 @@ class AdminTemplateAnalyticsJdbcAdapterMySqlTest {
         save(201, "STATUS", "2026-12-17T10:00:00Z", "DRAFT", "SUBMITTED", null);
         save(999, "STATUS", "2026-12-18T10:00:00Z", "DRAFT", "SUBMITTED", null);
 
-        assertThat(adapter.statusChanges(5L, FROM, TO)).extracting(StatusChange::changedAt).containsExactly(
+        assertThat(adapter.statusChanges(5L, null, FROM, TO)).extracting(StatusChange::changedAt).containsExactly(
                 Instant.parse("2026-12-15T10:00:00Z"), Instant.parse("2026-12-16T10:00:00Z"));
-        assertThat(adapter.statusChanges(8L, FROM, TO)).hasSize(1);
-        assertThat(adapter.statusChanges(77L, FROM, TO)).isEmpty();
+        assertThat(adapter.statusChanges(8L, null, FROM, TO)).hasSize(1);
+        assertThat(adapter.statusChanges(77L, null, FROM, TO)).isEmpty();
+    }
+
+    @Test
+    void filtersByProject() {
+        save(101, "STATUS", "2026-12-15T10:00:00Z", "DRAFT", "SUBMITTED", null);          // project 798
+        save(102, 799, "STATUS", "2026-12-16T10:00:00Z", "DRAFT", "SUBMITTED", null);
+        save(201, 800, "STATUS", "2026-12-17T10:00:00Z", "DRAFT", "SUBMITTED", null);
+
+        assertThat(adapter.statusChanges(null, 798L, FROM, TO)).extracting(StatusChange::changedAt)
+                .containsExactly(Instant.parse("2026-12-15T10:00:00Z"));
+        assertThat(adapter.statusChanges(5L, 799L, FROM, TO)).extracting(StatusChange::changedAt)
+                .containsExactly(Instant.parse("2026-12-16T10:00:00Z"));
+        assertThat(adapter.statusChanges(8L, 798L, FROM, TO)).as("a project of another organization").isEmpty();
     }
 
     private void template(long id, long org, long project, boolean deleted) {
@@ -102,7 +115,12 @@ class AdminTemplateAnalyticsJdbcAdapterMySqlTest {
     }
 
     private void save(long template, String type, String at, String before, String after, String reason) {
-        history.saveAndFlush(TemplateStatusHistory.builder().templateId(template).projectId(798L).changeType(type)
+        save(template, 798, type, at, before, after, reason);
+    }
+
+    private void save(long template, long project, String type, String at, String before, String after,
+                      String reason) {
+        history.saveAndFlush(TemplateStatusHistory.builder().templateId(template).projectId(project).changeType(type)
                 .valueBefore(before).valueAfter(after).reason(reason).changedAt(Instant.parse(at)).build());
     }
 }

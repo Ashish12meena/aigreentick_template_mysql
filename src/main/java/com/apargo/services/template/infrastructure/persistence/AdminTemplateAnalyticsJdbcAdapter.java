@@ -27,7 +27,7 @@ public class AdminTemplateAnalyticsJdbcAdapter implements AdminTemplateAnalytics
     private final NamedParameterJdbcTemplate jdbc;
 
     @Override
-    public List<StatusChange> statusChanges(Long organizationId, Instant from, Instant to) {
+    public List<StatusChange> statusChanges(Long organizationId, Long projectId, Instant from, Instant to) {
         // LEFT JOIN: history outlives its template. Soft-deleted templates keep their row (and so their
         // organization); a row that is gone leaves the organization null.
         String sql = "SELECT t.organization_id, h.changed_at, h.value_before, h.value_after, "
@@ -36,9 +36,11 @@ public class AdminTemplateAnalyticsJdbcAdapter implements AdminTemplateAnalytics
                 + "LEFT JOIN whatsapp_templates t ON t.id = h.template_id "
                 + "WHERE h.change_type = 'STATUS' AND h.changed_at >= :from AND h.changed_at < :to"
                 + (organizationId == null ? "" : " AND t.organization_id = :organizationId")
+                + (projectId == null ? "" : " AND h.project_id = :projectId")
                 + " ORDER BY h.change_type, h.changed_at, h.template_id, h.id"; // idx_type_changed order
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("organizationId", organizationId)
+                .addValue("projectId", projectId)
                 .addValue("from", LocalDateTime.ofInstant(from, ZoneOffset.UTC))
                 .addValue("to", LocalDateTime.ofInstant(to, ZoneOffset.UTC));
         return jdbc.query(sql, params, (rs, i) -> new StatusChange(

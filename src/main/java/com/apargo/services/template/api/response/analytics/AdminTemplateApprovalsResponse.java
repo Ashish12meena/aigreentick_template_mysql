@@ -24,6 +24,8 @@ public record AdminTemplateApprovalsResponse(
         LocalDate to,
         @Schema(description = "The organization filter, as sent; null = all organizations", example = "5")
         Long organizationId,
+        @Schema(description = "The project filter, as sent; null = all projects", example = "798")
+        Long projectId,
         @Schema(description = "Fields null when the period starts before history was recorded")
         ApprovalCounts totals,
         TemplateApprovalsResponse.Comparison comparison,
@@ -37,7 +39,7 @@ public record AdminTemplateApprovalsResponse(
 
     public static AdminTemplateApprovalsResponse of(AdminApprovalReport r) {
         return new AdminTemplateApprovalsResponse(r.period(), r.timezone(), r.from(), r.to(), r.organizationId(),
-                r.totals(), TemplateApprovalsResponse.comparison(r.totals(), r.previousFrom(), r.previousTo(),
+                r.projectId(), r.totals(), TemplateApprovalsResponse.comparison(r.totals(), r.previousFrom(), r.previousTo(),
                 r.previous()),
                 r.series(), r.topRejectionReasons(), page(r.byOrganization()), r.asOf());
     }

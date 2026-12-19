@@ -37,13 +37,13 @@ class AdminTemplateAnalyticsServiceTest {
     @BeforeEach
     void defaults() {
         properties.getCountingSince().setTemplateHistory(LocalDate.parse("2026-12-01"));
-        when(repository.statusChanges(any(), any(), any())).thenReturn(List.of());
+        when(repository.statusChanges(any(), any(), any(), any())).thenReturn(List.of());
     }
 
     @Test
     void countsWithThePerProjectRulesPerDayAndAgainstThePreviousStretch() {
         // 7D in UTC: 14–20 Dec; previous 7–13 Dec. Read from 7 Dec 00:00 to 21 Dec 00:00.
-        when(repository.statusChanges(isNull(), eq(Instant.parse("2026-12-07T00:00:00Z")),
+        when(repository.statusChanges(isNull(), isNull(), eq(Instant.parse("2026-12-07T00:00:00Z")),
                 eq(Instant.parse("2026-12-21T00:00:00Z")))).thenReturn(List.of(
                 change(5L, "2026-12-10T10:00:00Z", "PENDING", "APPROVED", null),   // previous
                 change(5L, "2026-12-15T09:00:00Z", "DRAFT", "SUBMITTED", null),
@@ -54,7 +54,7 @@ class AdminTemplateAnalyticsServiceTest {
                 change(8L, "2026-12-17T09:00:00Z", "SUBMITTED", "FAILED", null),
                 change(8L, "2026-12-18T09:00:00Z", "APPROVED", "PAUSED", null)));
 
-        AdminApprovalReport report = service().approvals("7D", null, null, null, null, "submitted", true, 0, 20);
+        AdminApprovalReport report = service().approvals("7D", null, null, null, null, null, "submitted", true, 0, 20);
 
         assertThat(report.from()).isEqualTo("2026-12-14");
         assertThat(report.totals()).isEqualTo(new ApprovalCounts(null, 2L, 2L, 1L, 1L, 1L, 0L, 66.7));
@@ -71,7 +71,7 @@ class AdminTemplateAnalyticsServiceTest {
     void daysBeforeHistoryWasRecordedAreNullNotZero() {
         properties.getCountingSince().setTemplateHistory(LocalDate.parse("2026-12-16"));
 
-        AdminApprovalReport report = service().approvals("7D", null, null, null, null, "submitted", true, 0, 20);
+        AdminApprovalReport report = service().approvals("7D", null, null, null, null, null, "submitted", true, 0, 20);
 
         assertThat(report.totals().submitted()).isNull();
         assertThat(report.previous().submitted()).isNull();
@@ -82,13 +82,13 @@ class AdminTemplateAnalyticsServiceTest {
     @Test
     void daysFollowTheTimezoneSent() {
         // 19 Dec 20:00 UTC is 20 Dec 01:30 in Kolkata.
-        when(repository.statusChanges(any(), any(), any())).thenReturn(List.of(
+        when(repository.statusChanges(any(), any(), any(), any())).thenReturn(List.of(
                 change(5L, "2026-12-19T20:00:00Z", "DRAFT", "SUBMITTED", null)));
 
-        AdminApprovalReport report = service().approvals("7D", null, null, "Asia/Kolkata", null, "submitted", true,
+        AdminApprovalReport report = service().approvals("7D", null, null, "Asia/Kolkata", null, null, "submitted", true,
                 0, 20);
 
-        verify(repository).statusChanges(null, Instant.parse("2026-12-06T18:30:00Z"),
+        verify(repository).statusChanges(null, null, Instant.parse("2026-12-06T18:30:00Z"),
                 Instant.parse("2026-12-20T18:30:00Z"));
         assertThat(report.timezone()).isEqualTo("Asia/Kolkata");
         assertThat(report.series().getLast().submitted()).isEqualTo(1L);
@@ -96,13 +96,13 @@ class AdminTemplateAnalyticsServiceTest {
 
     @Test
     void rejectionReasonsComeFromThePeriodMostFrequentFirst() {
-        when(repository.statusChanges(any(), any(), any())).thenReturn(List.of(
+        when(repository.statusChanges(any(), any(), any(), any())).thenReturn(List.of(
                 change(5L, "2026-12-08T10:00:00Z", "SUBMITTED", "REJECTED", "OLD_REASON"),  // previous stretch
                 change(5L, "2026-12-15T10:00:00Z", "SUBMITTED", "REJECTED", "TAG_CONTENT_MISMATCH"),
                 change(8L, "2026-12-15T11:00:00Z", "SUBMITTED", "REJECTED", null),
                 change(8L, "2026-12-16T11:00:00Z", "SUBMITTED", "REJECTED", "TAG_CONTENT_MISMATCH")));
 
-        AdminApprovalReport report = service().approvals("7D", null, null, null, null, "submitted", true, 0, 20);
+        AdminApprovalReport report = service().approvals("7D", null, null, null, null, null, "submitted", true, 0, 20);
 
         assertThat(report.topRejectionReasons()).containsExactly(
                 new ReasonCount("TAG_CONTENT_MISMATCH", 2), new ReasonCount("No reason given", 1));
@@ -110,7 +110,7 @@ class AdminTemplateAnalyticsServiceTest {
 
     @Test
     void ranksOrganizationsBySortThenIdAndLeavesUnknownOnesOutOfTheRanking() {
-        when(repository.statusChanges(any(), any(), any())).thenReturn(List.of(
+        when(repository.statusChanges(any(), any(), any(), any())).thenReturn(List.of(
                 change(5L, "2026-12-15T09:00:00Z", "DRAFT", "SUBMITTED", null),
                 change(5L, "2026-12-15T10:00:00Z", "SUBMITTED", "REJECTED", null),
                 change(8L, "2026-12-15T09:00:00Z", "DRAFT", "SUBMITTED", null),
@@ -119,9 +119,9 @@ class AdminTemplateAnalyticsServiceTest {
                 change(9L, "2026-12-16T09:00:00Z", "DRAFT", "SUBMITTED", null),
                 change(null, "2026-12-16T09:00:00Z", "DRAFT", "SUBMITTED", null)));  // template row gone
 
-        AdminApprovalReport bySubmitted = service().approvals("7D", null, null, null, null, "submitted", true, 0, 20);
-        AdminApprovalReport byRejected = service().approvals("7D", null, null, null, null, "rejected", true, 0, 20);
-        AdminApprovalReport ascending = service().approvals("7D", null, null, null, null, "submitted", false, 0, 2);
+        AdminApprovalReport bySubmitted = service().approvals("7D", null, null, null, null, null, "submitted", true, 0, 20);
+        AdminApprovalReport byRejected = service().approvals("7D", null, null, null, null, null, "rejected", true, 0, 20);
+        AdminApprovalReport ascending = service().approvals("7D", null, null, null, null, null, "submitted", false, 0, 2);
 
         assertThat(bySubmitted.totals().submitted()).isEqualTo(5L);
         assertThat(bySubmitted.byOrganization().totalItems()).isEqualTo(3);
@@ -137,26 +137,27 @@ class AdminTemplateAnalyticsServiceTest {
 
     @Test
     void aPagePastTheEndIsEmpty() {
-        when(repository.statusChanges(any(), any(), any())).thenReturn(List.of(
+        when(repository.statusChanges(any(), any(), any(), any())).thenReturn(List.of(
                 change(5L, "2026-12-15T09:00:00Z", "DRAFT", "SUBMITTED", null)));
 
-        AdminApprovalReport report = service().approvals("7D", null, null, null, null, "submitted", true, 3, 20);
+        AdminApprovalReport report = service().approvals("7D", null, null, null, null, null, "submitted", true, 3, 20);
 
         assertThat(report.byOrganization().items()).isEmpty();
         assertThat(report.byOrganization().totalItems()).isEqualTo(1);
     }
 
     @Test
-    void theOrganizationFilterReachesTheRead() {
-        AdminApprovalReport report = service().approvals("30D", null, null, null, 5L, "submitted", true, 0, 20);
+    void theOrganizationAndProjectFiltersReachTheRead() {
+        AdminApprovalReport report = service().approvals("30D", null, null, null, 5L, 798L, "submitted", true, 0, 20);
 
-        verify(repository).statusChanges(eq(5L), any(), any());
+        verify(repository).statusChanges(eq(5L), eq(798L), any(), any());
         assertThat(report.organizationId()).isEqualTo(5L);
+        assertThat(report.projectId()).isEqualTo(798L);
     }
 
     @Test
     void aBadPeriodIsRefused() {
-        assertThatThrownBy(() -> service().approvals("5Y", null, null, null, null, "submitted", true, 0, 20))
+        assertThatThrownBy(() -> service().approvals("5Y", null, null, null, null, null, "submitted", true, 0, 20))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("period");
     }

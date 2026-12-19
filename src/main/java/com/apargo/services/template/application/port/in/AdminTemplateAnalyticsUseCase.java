@@ -20,12 +20,14 @@ public interface AdminTemplateAnalyticsUseCase {
 
     /**
      * @param organizationId only this organization when not null
+     * @param projectId      only this project when not null
      * @param timezone       IANA zone for the days; UTC when null
      * @param sort           {@link #SORTS}; ranks {@code byOrganization}
      * @param descending     largest first when true
      */
     AdminApprovalReport approvals(String period, LocalDate from, LocalDate to, String timezone,
-                                  Long organizationId, String sort, boolean descending, int page, int size);
+                                  Long organizationId, Long projectId, String sort, boolean descending, int page,
+                                  int size);
 
     /** One organization's figures in the period, from what was recorded. */
     record OrganizationApprovals(long organizationId, long submitted, long approved, long rejected, long failed,
@@ -36,7 +38,7 @@ public interface AdminTemplateAnalyticsUseCase {
     }
 
     record AdminApprovalReport(String period, String timezone, LocalDate from, LocalDate to, Long organizationId,
-                               ApprovalCounts totals, LocalDate previousFrom, LocalDate previousTo,
+                               Long projectId, ApprovalCounts totals, LocalDate previousFrom, LocalDate previousTo,
                                ApprovalCounts previous, List<ApprovalCounts> series,
                                List<ReasonCount> topRejectionReasons, OrganizationPage byOrganization,
                                Instant asOf) {

@@ -12,8 +12,9 @@ public interface AdminTemplateAnalyticsPort {
      * Every STATUS change in {@code [from, to)}, oldest first ({@code idx_type_changed}).
      *
      * @param organizationId only this organization when not null; null = every organization
+     * @param projectId      only this project when not null; null = every project
      */
-    List<StatusChange> statusChanges(Long organizationId, Instant from, Instant to);
+    List<StatusChange> statusChanges(Long organizationId, Long projectId, Instant from, Instant to);
 
     /**
      * @param organizationId the template's organization; null when the template row is gone

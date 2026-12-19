@@ -64,8 +64,8 @@ public class AdminTemplateAnalyticsService implements AdminTemplateAnalyticsUseC
     @Override
     @Transactional(readOnly = true)
     public AdminApprovalReport approvals(String period, LocalDate from, LocalDate to, String timezone,
-                                         Long organizationId, String sort, boolean descending, int page,
-                                         int size) {
+                                         Long organizationId, Long projectId, String sort, boolean descending,
+                                         int page, int size) {
         ToLongFunction<OrganizationApprovals> sortKey = SORT_KEYS.get(sort == null ? SORT_SUBMITTED : sort);
         if (sortKey == null) {
             throw new IllegalArgumentException("sort not allowed: " + sort); // the controller checks it first
@@ -75,8 +75,8 @@ public class AdminTemplateAnalyticsService implements AdminTemplateAnalyticsUseC
         LocalDate since = properties.getCountingSince().getTemplateHistory();
         Instant periodStart = window.start(window.from());
 
-        List<StatusChange> changes = repository.statusChanges(organizationId, window.start(window.previousFrom()),
-                window.start(window.to().plusDays(1)));
+        List<StatusChange> changes = repository.statusChanges(organizationId, projectId,
+                window.start(window.previousFrom()), window.start(window.to().plusDays(1)));
         List<StatusChange> inPeriod = changes.stream().filter(c -> !c.changedAt().isBefore(periodStart)).toList();
         List<TemplateStatusHistory> periodRows = rows(inPeriod);
         List<TemplateStatusHistory> previousRows = rows(changes.stream()
@@ -92,7 +92,7 @@ public class AdminTemplateAnalyticsService implements AdminTemplateAnalyticsUseC
         }
 
         return new AdminApprovalReport(window.code(), window.zone().getId(), window.from(), window.to(),
-                organizationId,
+                organizationId, projectId,
                 TemplateApprovalAnalyticsService.counts(counted(since, window.from()), null, periodRows),
                 window.previousFrom(), window.previousTo(),
                 TemplateApprovalAnalyticsService.counts(counted(since, window.previousFrom()), null, previousRows),

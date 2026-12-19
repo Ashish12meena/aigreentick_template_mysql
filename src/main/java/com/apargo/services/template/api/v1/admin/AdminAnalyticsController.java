@@ -66,6 +66,8 @@ public class AdminAnalyticsController {
             @RequestParam(required = false) String timezone,
             @Parameter(description = "Only this organization", example = "5")
             @RequestParam(required = false) @Positive Long organizationId,
+            @Parameter(description = "Only this project", example = "798")
+            @RequestParam(required = false) @Positive Long projectId,
             @Parameter(description = "Ranks byOrganization: submitted, approved or rejected", example = "submitted")
             @RequestParam(defaultValue = AdminTemplateAnalyticsUseCase.SORT_SUBMITTED)
             @OneOf({"submitted", "approved", "rejected"}) String sort,
@@ -78,10 +80,10 @@ public class AdminAnalyticsController {
             @RequestParam(defaultValue = TemplateConstants.Defaults.SIZE)
             @Min(1) @Max(TemplateConstants.Defaults.MAX_SIZE) int size) {
 
-        log.info("GET /api/v1/admin/analytics/template-approvals period={} from={} to={} organizationId={} sort={}",
-                period, from, to, organizationId, sort);
+        log.info("GET /api/v1/admin/analytics/template-approvals period={} from={} to={} organizationId={} "
+                        + "projectId={} sort={}", period, from, to, organizationId, projectId, sort);
         return Responses.ok("Template approvals report fetched", AdminTemplateApprovalsResponse.of(
-                approvals.approvals(period, from, to, timezone, organizationId, sort,
+                approvals.approvals(period, from, to, timezone, organizationId, projectId, sort,
                         !"asc".equalsIgnoreCase(order), page, size)));
     }
 }
