@@ -1,5 +1,6 @@
 package com.apargo.services.template.infrastructure.persistence;
 
+import com.apargo.services.template.application.port.in.ReportScope;
 import com.apargo.services.template.application.port.out.AdminTemplateAnalyticsPort.StatusChange;
 import com.apargo.services.template.domain.model.TemplateStatusHistory;
 import com.apargo.services.template.domain.repository.TemplateStatusHistoryRepository;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -71,14 +73,14 @@ class AdminTemplateAnalyticsJdbcAdapterMySqlTest {
         save(101, "STATUS", "2026-12-13T23:59:59.999999Z", "DRAFT", "SUBMITTED", null);    // before from
         save(101, "STATUS", "2026-12-21T00:00:00Z", "SUBMITTED", "APPROVED", null);        // at to: out
 
-        List<StatusChange> all = adapter.statusChanges(null, null, FROM, TO);
+        List<StatusChange> all = adapter.statusChanges(ReportScope.system(null, null), FROM, TO);
 
         assertThat(all).containsExactly(
-                new StatusChange(5L, Instant.parse("2026-12-14T00:00:00Z"), "DRAFT", "SUBMITTED", null),
-                new StatusChange(8L, Instant.parse("2026-12-15T09:00:00Z"), "SUBMITTED", "APPROVED", null),
-                new StatusChange(5L, Instant.parse("2026-12-15T10:00:00.123456Z"), "SUBMITTED", "REJECTED",
+                new StatusChange(5L, 798L, Instant.parse("2026-12-14T00:00:00Z"), "DRAFT", "SUBMITTED", null),
+                new StatusChange(8L, 798L, Instant.parse("2026-12-15T09:00:00Z"), "SUBMITTED", "APPROVED", null),
+                new StatusChange(5L, 798L, Instant.parse("2026-12-15T10:00:00.123456Z"), "SUBMITTED", "REJECTED",
                         "INVALID_FORMAT"),
-                new StatusChange(null, Instant.parse("2026-12-16T09:00:00Z"), "DRAFT", "SUBMITTED", null));
+                new StatusChange(null, 798L, Instant.parse("2026-12-16T09:00:00Z"), "DRAFT", "SUBMITTED", null));
     }
 
     @Test
@@ -88,10 +90,10 @@ class AdminTemplateAnalyticsJdbcAdapterMySqlTest {
         save(201, "STATUS", "2026-12-17T10:00:00Z", "DRAFT", "SUBMITTED", null);
         save(999, "STATUS", "2026-12-18T10:00:00Z", "DRAFT", "SUBMITTED", null);
 
-        assertThat(adapter.statusChanges(5L, null, FROM, TO)).extracting(StatusChange::changedAt).containsExactly(
+        assertThat(adapter.statusChanges(ReportScope.system(5L, null), FROM, TO)).extracting(StatusChange::changedAt).containsExactly(
                 Instant.parse("2026-12-15T10:00:00Z"), Instant.parse("2026-12-16T10:00:00Z"));
-        assertThat(adapter.statusChanges(8L, null, FROM, TO)).hasSize(1);
-        assertThat(adapter.statusChanges(77L, null, FROM, TO)).isEmpty();
+        assertThat(adapter.statusChanges(ReportScope.system(8L, null), FROM, TO)).hasSize(1);
+        assertThat(adapter.statusChanges(ReportScope.system(77L, null), FROM, TO)).isEmpty();
     }
 
     @Test
@@ -100,11 +102,27 @@ class AdminTemplateAnalyticsJdbcAdapterMySqlTest {
         save(102, 799, "STATUS", "2026-12-16T10:00:00Z", "DRAFT", "SUBMITTED", null);
         save(201, 800, "STATUS", "2026-12-17T10:00:00Z", "DRAFT", "SUBMITTED", null);
 
-        assertThat(adapter.statusChanges(null, 798L, FROM, TO)).extracting(StatusChange::changedAt)
+        assertThat(adapter.statusChanges(ReportScope.system(null, 798L), FROM, TO)).extracting(StatusChange::changedAt)
                 .containsExactly(Instant.parse("2026-12-15T10:00:00Z"));
-        assertThat(adapter.statusChanges(5L, 799L, FROM, TO)).extracting(StatusChange::changedAt)
+        assertThat(adapter.statusChanges(ReportScope.system(5L, 799L), FROM, TO)).extracting(StatusChange::changedAt)
                 .containsExactly(Instant.parse("2026-12-16T10:00:00Z"));
-        assertThat(adapter.statusChanges(8L, 798L, FROM, TO)).as("a project of another organization").isEmpty();
+        assertThat(adapter.statusChanges(ReportScope.system(8L, 798L), FROM, TO)).as("a project of another organization").isEmpty();
+    }
+
+    @Test
+    void onlyTheGivenOrganizationsAreRead() {
+        template(301, 9, 900, false);
+        save(101, "STATUS", "2026-12-15T10:00:00Z", "DRAFT", "SUBMITTED", null);
+        save(201, 800, "STATUS", "2026-12-16T10:00:00Z", "DRAFT", "SUBMITTED", null);      // organization 8
+        save(301, 900, "STATUS", "2026-12-17T10:00:00Z", "DRAFT", "SUBMITTED", null);
+        save(999, "STATUS", "2026-12-18T10:00:00Z", "DRAFT", "SUBMITTED", null);           // row gone
+        Set<Long> family = Set.of(5L, 9L);
+
+        assertThat(adapter.statusChanges(ReportScope.within(family, null, null), FROM, TO))
+                .extracting(StatusChange::projectId).containsExactly(798L, 900L);
+        assertThat(adapter.statusChanges(ReportScope.within(family, 9L, null), FROM, TO)).hasSize(1);
+        assertThat(adapter.statusChanges(ReportScope.within(family, 8L, null), FROM, TO)).isEmpty();
+        assertThat(adapter.statusChanges(ReportScope.within(family, null, 800L), FROM, TO)).isEmpty();
     }
 
     private void template(long id, long org, long project, boolean deleted) {

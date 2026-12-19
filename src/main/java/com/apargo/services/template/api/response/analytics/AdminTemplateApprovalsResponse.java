@@ -4,7 +4,8 @@ import com.apargo.services.template.api.response.common.PageResponse;
 import com.apargo.services.template.api.response.common.Pagination;
 import com.apargo.services.template.application.port.in.AdminTemplateAnalyticsUseCase.AdminApprovalReport;
 import com.apargo.services.template.application.port.in.AdminTemplateAnalyticsUseCase.OrganizationApprovals;
-import com.apargo.services.template.application.port.in.AdminTemplateAnalyticsUseCase.OrganizationPage;
+import com.apargo.services.template.application.port.in.AdminTemplateAnalyticsUseCase.ProjectApprovals;
+import com.apargo.services.template.application.port.in.AdminTemplateAnalyticsUseCase.RankedPage;
 import com.apargo.services.template.application.port.in.TemplateApprovalAnalyticsUseCase.ApprovalCounts;
 import com.apargo.services.template.application.port.in.TemplateApprovalAnalyticsUseCase.ReasonCount;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -35,16 +36,23 @@ public record AdminTemplateApprovalsResponse(
         List<ReasonCount> topRejectionReasons,
         @Schema(description = "Organizations with a status change in the period, ranked by sort")
         PageResponse<OrganizationApprovals> byOrganization,
+        @Schema(description = "Organization reports with groupBy=project, instead of byOrganization: projects with "
+                + "a status change in the period, ranked by sort")
+        PageResponse<ProjectApprovals> byProject,
         Instant asOf) {
 
     public static AdminTemplateApprovalsResponse of(AdminApprovalReport r) {
         return new AdminTemplateApprovalsResponse(r.period(), r.timezone(), r.from(), r.to(), r.organizationId(),
                 r.projectId(), r.totals(), TemplateApprovalsResponse.comparison(r.totals(), r.previousFrom(), r.previousTo(),
                 r.previous()),
-                r.series(), r.topRejectionReasons(), page(r.byOrganization()), r.asOf());
+                r.series(), r.topRejectionReasons(), page(r.byOrganization()), page(r.byProject()), r.asOf());
     }
 
-    private static PageResponse<OrganizationApprovals> page(OrganizationPage p) {
+    /** Null (left out) for the list that was not asked for. */
+    private static <T> PageResponse<T> page(RankedPage<T> p) {
+        if (p == null) {
+            return null;
+        }
         int totalPages = p.totalItems() == 0 ? 0 : (int) ((p.totalItems() + p.size() - 1) / p.size());
         return new PageResponse<>(p.items(), new Pagination(p.page(), p.size(), p.totalItems(), totalPages,
                 p.page() + 1 < totalPages, p.page() > 0));

@@ -26,6 +26,12 @@ public final class ApiHeaders {
     /** Organization the request acts for. Required on every business endpoint. */
     public static final String ORG_ID = "X-Org-Id";
 
+    /**
+     * The organizations a report under {@code /api/v1/org/**} covers, comma-separated: the acting
+     * organization with its children. Written by the gateway only; optional, replaces {@link #ORG_ID}.
+     */
+    public static final String ORG_IDS = "X-Org-Ids";
+
     /** Project the request acts for. Required on every project-level endpoint. */
     public static final String PROJECT_ID = "X-Project-Id";
 

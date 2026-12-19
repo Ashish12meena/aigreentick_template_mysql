@@ -74,6 +74,9 @@ public final class ApiPaths {
      */
     public static final String ADMIN_ANALYTICS = API_V1 + "/admin/analytics";
 
+    /** The same reports for organization users (doc 109): the organizations the gateway sent. */
+    public static final String ORG_ANALYTICS = API_V1 + "/org/analytics";
+
     /** Single library template by id, relative to {@link #TEMPLATE_LIBRARY} / {@link #INTERNAL_TEMPLATE_LIBRARY}. */
     public static final String SYSTEM_TEMPLATE_BY_ID = "/{systemTemplateId}";
 

@@ -2,6 +2,7 @@ package com.apargo.services.template.application.service;
 
 import com.apargo.services.template.application.analytics.AnalyticsWindow;
 import com.apargo.services.template.application.port.in.AdminTemplateAnalyticsUseCase;
+import com.apargo.services.template.application.port.in.ReportScope;
 import com.apargo.services.template.application.port.in.TemplateApprovalAnalyticsUseCase.ApprovalCounts;
 import com.apargo.services.template.application.port.out.AdminTemplateAnalyticsPort;
 import com.apargo.services.template.application.port.out.AdminTemplateAnalyticsPort.StatusChange;
@@ -18,12 +19,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 
 /**
- * Template approvals across all organizations (doc 107 §4.4, P4).
+ * Template approvals across all organizations (doc 107 §4.4, P4), or the organizations of a
+ * {@link ReportScope} (doc 109 §6.3).
  *
  * <p>The rules are the per-project report's, reused as they are
  * ({@link TemplateApprovalAnalyticsService#counts} and {@link TemplateApprovalAnalyticsService#reasons}):
@@ -40,10 +42,10 @@ import java.util.stream.Collectors;
 @Service
 public class AdminTemplateAnalyticsService implements AdminTemplateAnalyticsUseCase {
 
-    private static final Map<String, ToLongFunction<OrganizationApprovals>> SORT_KEYS = Map.of(
-            SORT_SUBMITTED, OrganizationApprovals::submitted,
-            "approved", OrganizationApprovals::approved,
-            "rejected", OrganizationApprovals::rejected);
+    private static final Map<String, ToLongFunction<ApprovalCounts>> SORT_KEYS = Map.of(
+            SORT_SUBMITTED, ApprovalCounts::submitted,
+            "approved", ApprovalCounts::approved,
+            "rejected", ApprovalCounts::rejected);
 
     private final AdminTemplateAnalyticsPort repository;
     private final AnalyticsProperties properties;
@@ -64,19 +66,20 @@ public class AdminTemplateAnalyticsService implements AdminTemplateAnalyticsUseC
     @Override
     @Transactional(readOnly = true)
     public AdminApprovalReport approvals(String period, LocalDate from, LocalDate to, String timezone,
-                                         Long organizationId, Long projectId, String sort, boolean descending,
-                                         int page, int size) {
-        ToLongFunction<OrganizationApprovals> sortKey = SORT_KEYS.get(sort == null ? SORT_SUBMITTED : sort);
+                                         ReportScope scope, Ranking ranking, String sort,
+                                         boolean descending, int page, int size) {
+        ToLongFunction<ApprovalCounts> sortKey = SORT_KEYS.get(sort == null ? SORT_SUBMITTED : sort);
         if (sortKey == null) {
             throw new IllegalArgumentException("sort not allowed: " + sort); // the controller checks it first
         }
+        boolean byProject = ranking == Ranking.PROJECT;
         Instant now = clock.instant();
         AnalyticsWindow window = AnalyticsWindow.resolve(period, from, to, timezone, now);
         LocalDate since = properties.getCountingSince().getTemplateHistory();
         Instant periodStart = window.start(window.from());
 
-        List<StatusChange> changes = repository.statusChanges(organizationId, projectId,
-                window.start(window.previousFrom()), window.start(window.to().plusDays(1)));
+        List<StatusChange> changes = repository.statusChanges(scope, window.start(window.previousFrom()),
+                window.start(window.to().plusDays(1)));
         List<StatusChange> inPeriod = changes.stream().filter(c -> !c.changedAt().isBefore(periodStart)).toList();
         List<TemplateStatusHistory> periodRows = rows(inPeriod);
         List<TemplateStatusHistory> previousRows = rows(changes.stream()
@@ -92,33 +95,42 @@ public class AdminTemplateAnalyticsService implements AdminTemplateAnalyticsUseC
         }
 
         return new AdminApprovalReport(window.code(), window.zone().getId(), window.from(), window.to(),
-                organizationId, projectId,
+                scope.organizationId(), scope.projectId(),
                 TemplateApprovalAnalyticsService.counts(counted(since, window.from()), null, periodRows),
                 window.previousFrom(), window.previousTo(),
                 TemplateApprovalAnalyticsService.counts(counted(since, window.previousFrom()), null, previousRows),
                 series, TemplateApprovalAnalyticsService.reasons(periodRows),
-                byOrganization(inPeriod, sortKey, descending, page, size), now);
+                byProject ? null : ranked(inPeriod, StatusChange::organizationId, sortKey, descending, page, size,
+                        (id, org, c) -> new OrganizationApprovals(id, c.submitted(), c.approved(), c.rejected(),
+                                c.failed(), c.paused(), c.disabled(), c.approvalRate())),
+                byProject ? ranked(inPeriod, StatusChange::projectId, sortKey, descending, page, size,
+                        (id, org, c) -> new ProjectApprovals(id, org, c.submitted(), c.approved(), c.rejected(),
+                                c.failed(), c.paused(), c.disabled(), c.approvalRate())) : null, now);
     }
 
-    private static OrganizationPage byOrganization(List<StatusChange> inPeriod,
-                                                   ToLongFunction<OrganizationApprovals> sortKey,
-                                                   boolean descending, int page, int size) {
-        Map<Long, List<StatusChange>> byOrg = inPeriod.stream()
+    /** Builds one ranking row from its id, the organization it belongs to and its counts. */
+    private interface Row<T> {
+        T of(long id, long organizationId, ApprovalCounts counts);
+    }
+
+    private record Owner(long id, long organizationId, ApprovalCounts counts) {
+    }
+
+    /** One page of the organizations or projects ({@code id}) by {@code sortKey}, then id. */
+    private static <T> RankedPage<T> ranked(List<StatusChange> inPeriod, Function<StatusChange, Long> id,
+                                            ToLongFunction<ApprovalCounts> sortKey, boolean descending,
+                                            int page, int size, Row<T> row) {
+        Map<Long, List<StatusChange>> byId = inPeriod.stream()
                 .filter(c -> c.organizationId() != null)
-                .collect(Collectors.groupingBy(StatusChange::organizationId, TreeMap::new, Collectors.toList()));
-        List<OrganizationApprovals> all = new ArrayList<>();
-        byOrg.forEach((org, list) -> {
-            ApprovalCounts c = TemplateApprovalAnalyticsService.counts(true, null, rows(list));
-            all.add(new OrganizationApprovals(org, c.submitted(), c.approved(), c.rejected(), c.failed(),
-                    c.paused(), c.disabled(), c.approvalRate()));
-        });
-        Comparator<OrganizationApprovals> bySort = Comparator.comparingLong(sortKey);
-        all.sort((descending ? bySort.reversed() : bySort)
-                .thenComparingLong(OrganizationApprovals::organizationId));
-        long first = (long) page * size;
-        List<OrganizationApprovals> items = first >= all.size() ? List.of()
-                : List.copyOf(all.subList((int) first, (int) Math.min(first + size, all.size())));
-        return new OrganizationPage(items, page, size, all.size());
+                .collect(Collectors.groupingBy(id));
+        List<Owner> all = new ArrayList<>();
+        byId.forEach((key, list) -> all.add(new Owner(key, list.getFirst().organizationId(),
+                TemplateApprovalAnalyticsService.counts(true, null, rows(list)))));
+        Comparator<Owner> bySort = Comparator.comparingLong(o -> sortKey.applyAsLong(o.counts()));
+        all.sort((descending ? bySort.reversed() : bySort).thenComparingLong(Owner::id));
+        List<T> items = all.stream().skip((long) page * size).limit(size)
+                .map(o -> row.of(o.id(), o.organizationId(), o.counts())).toList();
+        return new RankedPage<>(items, page, size, all.size());
     }
 
     /** The changes as history rows, so the per-project rules read them unchanged. Never saved. */

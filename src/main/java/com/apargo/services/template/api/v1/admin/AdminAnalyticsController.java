@@ -5,6 +5,8 @@ import com.apargo.services.template.api.response.common.ApiEnvelope;
 import com.apargo.services.template.api.response.common.Responses;
 import com.apargo.services.template.api.validation.OneOf;
 import com.apargo.services.template.application.port.in.AdminTemplateAnalyticsUseCase;
+import com.apargo.services.template.application.port.in.AdminTemplateAnalyticsUseCase.Ranking;
+import com.apargo.services.template.application.port.in.ReportScope;
 import com.apargo.services.template.common.constant.ApiPaths;
 import com.apargo.services.template.common.constant.TemplateConstants;
 import io.swagger.v3.oas.annotations.Operation;
@@ -83,7 +85,7 @@ public class AdminAnalyticsController {
         log.info("GET /api/v1/admin/analytics/template-approvals period={} from={} to={} organizationId={} "
                         + "projectId={} sort={}", period, from, to, organizationId, projectId, sort);
         return Responses.ok("Template approvals report fetched", AdminTemplateApprovalsResponse.of(
-                approvals.approvals(period, from, to, timezone, organizationId, projectId, sort,
-                        !"asc".equalsIgnoreCase(order), page, size)));
+                approvals.approvals(period, from, to, timezone, ReportScope.system(organizationId, projectId),
+                        Ranking.ORGANIZATION, sort, !"asc".equalsIgnoreCase(order), page, size)));
     }
 }
