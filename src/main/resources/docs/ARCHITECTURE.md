@@ -125,7 +125,8 @@ RequestIdFilter            (HIGHEST_PRECEDENCE) X-Request-Id (validated or gener
         Controller         validation annotations only; delegates to a port.in use case; wraps via Responses
           UseCase          validation, transactions, orchestration
             Query/Command service → Spring Data repositories → MySQL
-            port.out adapter      → WebClient (+ request-context headers from MDC) → waba-service / storage-service / Meta
+            port.out adapter      → Feign `WabaClient` → waba-service (doc 106: circuit breaker + concurrency limit)
+                                  → WebClient → storage-service (through Eureka) / Meta (+ request-context headers from MDC, not to Meta)
 GlobalExceptionHandler     maps exceptions → ApiEnvelope error + HTTP status from ErrorCode
 ApiErrorController         /error fallback (container-level failures) in the same wrapper
 ```
@@ -234,7 +235,8 @@ where noted as best-effort.
 | Where | Naming | How |
 |---|---|---|
 | This service's HTTP API (in and out) | camelCase | Spring Boot's auto-configured `ObjectMapper` (`fail-on-unknown-properties: false`, `default-property-inclusion: non_null`, ISO-8601 dates) |
-| waba-service / storage-service clients | camelCase | explicit mapper per client in `WebClientConfig` |
+| waba-service client | camelCase | explicit mapper in `WabaFeignConfig` |
+| storage-service client | camelCase | explicit mapper in `WebClientConfig` |
 | Meta request body (create) | snake_case | `JsonHelper.serializeWithSnakeCase(BaseTemplateRequestDto)`; stored in `submission_payload` and reused on submit |
 | Meta responses (sync list) | snake_case | `FacebookJsonMapper.mapper()` binds `JsonNode` → `SyncTemplateRequest` |
 | Meta media responses | explicit names | `@JsonProperty` (`id`, `h`, `file_offset`) |

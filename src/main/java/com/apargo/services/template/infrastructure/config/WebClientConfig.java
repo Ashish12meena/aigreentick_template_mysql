@@ -7,13 +7,13 @@ import com.apargo.services.template.common.logging.TraceParent;
 import com.apargo.services.template.infrastructure.config.properties.FacebookClientProperties;
 import com.apargo.services.template.infrastructure.config.properties.InternalApiProperties;
 import com.apargo.services.template.infrastructure.config.properties.MediaServiceProperties;
-import com.apargo.services.template.infrastructure.config.properties.WabaServiceProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import io.netty.channel.ChannelOption;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.cloud.client.loadbalancer.reactive.LoadBalancedExchangeFilterFunction;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -32,15 +32,18 @@ import java.util.concurrent.TimeUnit;
 /**
  * Outbound HTTP clients, one per upstream.
  *
+ * <p>waba-service is called through Feign instead ({@code WabaClient}, doc 106). Storage stays
+ * here because Feign holds a whole upload in memory, and is found through Eureka like waba. Meta
+ * stays here, at its fixed address, because it is outside the platform.
+ *
  * <h2>Why every client pins its own ObjectMapper</h2>
  *
- * waba-service and storage-service serialize camelCase. Each client below
+ * storage-service serializes camelCase. Each client below
  * configures its codecs with an <em>explicit</em> camelCase
  * {@link ObjectMapper} instead of inheriting Spring Boot's context mapper, so
  * a future {@code spring.jackson} change cannot silently alter how upstream
  * responses decode. {@code fail-on-unknown-properties} is off, so a naming
- * mismatch would not throw: a credential lookup would return a {@code null}
- * token ("credentials not found") and a batch media upload would return
+ * mismatch would not throw: a batch media upload would return
  * {@code null} URLs (templates silently missing their media).
  *
  * <p>Meta Graph payloads are snake_case; they are read as {@code JsonNode}
@@ -48,7 +51,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <h2>Timeouts and buffer limits are per-upstream</h2>
  *
- * A credential lookup and a twenty-file media upload have nothing in common,
+ * A twenty-file media upload and a Meta call have nothing in common,
  * so they do not share a timeout. Likewise the Meta client raises the codec
  * buffer limit, because a WABA with several hundred templates returns a sync
  * payload well past WebClient's 256 KB default.
@@ -56,9 +59,6 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @Configuration
 public class WebClientConfig {
-
-    /** Bean name for the waba-service client. */
-    public static final String WABA_WEB_CLIENT = "wabaWebClient";
 
     /** Bean name for the storage-service client. */
     public static final String MEDIA_WEB_CLIENT = "mediaWebClient";
@@ -70,22 +70,17 @@ public class WebClientConfig {
     // Clients
     // ----------------------------------------------------
 
-    @Bean(WABA_WEB_CLIENT)
-    public WebClient wabaWebClient(WabaServiceProperties properties, InternalApiProperties internalApi) {
-        return WebClient.builder()
-                .baseUrl(properties.getBaseUrl())
-                .clientConnector(connector(properties.getConnectTimeout(), properties.getReadTimeout()))
-                .codecs(c -> applyCamelCaseCodecs(c, properties.getMaxInMemorySizeBytes()))
-                .filter(internalAuth(outboundKey(properties.getApiKey(), internalApi)))
-                .filter(contextPropagation())
-                .filter(logFailures(WABA_WEB_CLIENT))
-                .build();
-    }
-
+    /**
+     * storage-service, found through Eureka: the base URL is {@code http://storage-service} and the
+     * load-balancer filter picks a running copy for each call. Uploads stay on WebClient rather than
+     * Feign, because Feign holds a whole file in memory (doc 106 section A).
+     */
     @Bean(MEDIA_WEB_CLIENT)
-    public WebClient mediaWebClient(MediaServiceProperties properties, InternalApiProperties internalApi) {
+    public WebClient mediaWebClient(MediaServiceProperties properties, InternalApiProperties internalApi,
+                                    LoadBalancedExchangeFilterFunction loadBalancer) {
         return WebClient.builder()
                 .baseUrl(properties.getBaseUrl())
+                .filter(loadBalancer)
                 .clientConnector(connector(properties.getConnectTimeout(), properties.getReadTimeout()))
                 .codecs(c -> applyCamelCaseCodecs(c, properties.getMaxInMemorySizeBytes()))
                 .filter(internalAuth(outboundKey(properties.getApiKey(), internalApi)))
@@ -151,12 +146,7 @@ public class WebClientConfig {
     /**
      * Presents the internal key on every call to a sibling service.
      *
-     * <p>Before this existed the WABA credential adapter sent no key at all.
-     * That worked only because waba-service ships
-     * {@code internal.api.auth-enabled: false} in its dev profile — the first
-     * environment to turn authentication on would have failed every template
-     * create, submit, delete and sync with a 401, surfacing as "credentials
-     * not found" rather than as a missing header.
+     * <p>The same headers go to waba-service from {@code WabaFeignConfig}.
      */
     private ExchangeFilterFunction internalAuth(String apiKey) {
         return (request, next) -> next.exchange(

@@ -117,6 +117,39 @@ spring:
       max-file-size: ${MAX_FILE_SIZE:16MB}
       max-request-size: ${MAX_REQUEST_SIZE:64MB}
 
+  # --------------------------------------------------------------------------
+  # Calls to our own services through Feign (doc 106 sections C and E), found
+  # through Eureka by service name. Today only waba (credentials). Storage uploads
+  # and Meta keep their WebClients.
+  #
+  # Each "trap" line switches off a library default that was shown, by test, to
+  # break something here. Do not remove one without reading doc 106 section E.
+  # --------------------------------------------------------------------------
+  cloud:
+    loadbalancer:
+      retry:
+        enabled: false                          # trap 4: spring-retry is on the classpath (Kafka)
+    circuitbreaker:
+      resilience4j:
+        disable-thread-pool: true               # trap 1: keep the call on the caller's thread (MDC, trace)
+        disable-time-limiter: true              # trap 2: no extra 1-second limit over read-timeout
+        enable-semaphore-default-bulkhead: true
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      httpclient:
+        hc5:
+          connection-request-timeout: 2         # trap 5: do not wait minutes for a free connection
+          connection-request-timeout-unit: seconds
+      client:
+        config:                                 # one block per contextId
+          waba:
+            # Empty (the default): waba-service is found through Eureka. Set WABA_CLIENT_URL to a
+            # fixed address only to bypass Eureka in an emergency; remove it again afterwards.
+            url: ${WABA_CLIENT_URL:}
+            connect-timeout: ${waba-service.connect-timeout}
+            read-timeout: ${waba-service.read-timeout}
+
 server:
   # SERVER_PORT (this service's .env) wins; otherwise TEMPLATE_SERVICE_PORT from ../platform.env.
   port: ${SERVER_PORT:${TEMPLATE_SERVICE_PORT:8080}}
@@ -150,21 +183,21 @@ facebook-service:
   max-in-memory-size-bytes: ${FACEBOOK_MAX_IN_MEMORY_BYTES:16777216}
   template-page-size: ${FACEBOOK_TEMPLATE_PAGE_SIZE:200}
 
-# WABA_SERVICE_URL / STORAGE_SERVICE_URL are the platform-wide names (normally in ../platform.env);
-# WABA_SERVICE_BASE_URL / MEDIA_SERVICE_BASE_URL are still honoured.
+# waba-service and storage-service have no host address here: both are found through Eureka by
+# their service name (doc 106 section D.2). waba through Feign (spring.cloud.openfeign above),
+# storage through the load-balanced WebClient in WebClientConfig.
 # api-key is the key presented to that service. Blank = present internal.api.api-key (the previous
 # behaviour); set it when the callee holds a key of its own for this caller.
 waba-service:
-  base-url: ${WABA_SERVICE_URL:${WABA_SERVICE_BASE_URL:http://146.88.24.113:8040}}
   api-key: ${WABA_SERVICE_API_KEY:}
   connect-timeout: ${WABA_CONNECT_TIMEOUT_MS:5000}
   read-timeout: ${WABA_READ_TIMEOUT_MS:10000}
-  max-in-memory-size-bytes: ${WABA_MAX_IN_MEMORY_BYTES:1048576}
   paths:
     credentials-by-waba: ${WABA_CREDENTIALS_PATH:/internal/v1/waba-credentials/by-waba/{wabaId}}
 
 media-service:
-  base-url: ${STORAGE_SERVICE_URL:${MEDIA_SERVICE_BASE_URL:http://146.88.24.113:8030}}
+  # The Eureka service name, not a host. The load balancer replaces it with a running copy.
+  base-url: http://storage-service
   api-key: ${STORAGE_SERVICE_API_KEY:}
   connect-timeout: ${MEDIA_CONNECT_TIMEOUT_MS:5000}
   read-timeout: ${MEDIA_READ_TIMEOUT_MS:60000}
@@ -284,6 +317,32 @@ eureka:
     fetch-registry: ${EUREKA_FETCH_REGISTRY:true}
   instance:
     prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:true}
+    # Unique per running copy, so two copies never overwrite each other's entry (doc 106 section F).
+    instance-id: ${spring.application.name}:${random.value}
+
+# ----------------------------------------------------------------------------
+# Circuit breaker and concurrency limit for the Feign clients (doc 106 section C).
+# Breaker and limit are named after the client's contextId (waba).
+# ----------------------------------------------------------------------------
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:                                  # same values as the gateway
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 50
+        minimum-number-of-calls: 20
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 5
+        automatic-transition-from-open-to-half-open-enabled: true
+        ignore-exceptions:
+          - feign.FeignException$FeignClientException                   # trap 7: a 4xx is an answer
+          - io.github.resilience4j.bulkhead.BulkheadFullException       # our limit, not their failure
+  bulkhead:
+    configs:
+      default:
+        max-concurrent-calls: 25                # starting value, not measured
+        max-wait-duration: 0ms
 
 # ----------------------------------------------------------------------------
 # Actuator

@@ -1,7 +1,6 @@
 package com.apargo.services.template.infrastructure.config.properties;
 
 import jakarta.annotation.PostConstruct;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -12,6 +11,9 @@ import java.util.Map;
 
 /**
  * Connection settings for waba-service — bound to {@code waba-service.*}.
+ *
+ * <p>No address: {@code WabaClient} finds waba-service through Eureka. The timeouts here are the
+ * Feign client's ({@code spring.cloud.openfeign.client.config.waba}).
  *
  * <h2>Why the paths are a map</h2>
  *
@@ -30,10 +32,6 @@ import java.util.Map;
 @Validated
 @ConfigurationProperties(prefix = "waba-service")
 public class WabaServiceProperties {
-
-    /** Base URL, e.g. {@code http://waba-service:8040}. */
-    @NotBlank
-    private String baseUrl;
 
     /**
      * Key presented to waba-service in {@code X-Internal-Api-Key}. Blank means
@@ -54,10 +52,6 @@ public class WabaServiceProperties {
      */
     @Positive
     private int readTimeout = 10000;
-
-    /** Largest response body buffered in memory (credential lookups are small). */
-    @Positive
-    private int maxInMemorySizeBytes = 1024 * 1024;
 
     /** Named routes on waba-service. See {@link #path(String)}. */
     private Map<String, String> paths = new LinkedHashMap<>();

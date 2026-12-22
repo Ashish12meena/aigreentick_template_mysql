@@ -32,7 +32,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "media-service")
 public class MediaServiceProperties {
 
-    /** Base URL, e.g. {@code http://storage-service:7998}. */
+    /** {@code http://storage-service}: the Eureka service name, resolved by the load balancer. */
     @NotBlank
     private String baseUrl;
 

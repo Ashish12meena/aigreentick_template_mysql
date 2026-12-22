@@ -5,17 +5,11 @@ import com.apargo.services.template.application.dto.client.AccessTokenIdentifier
 import com.apargo.services.template.application.dto.client.TemplateInsightsAccess;
 import com.apargo.services.template.application.dto.client.WhatsappAccountCredentials;
 import com.apargo.services.template.application.port.out.WabaCredentialPort;
-import com.apargo.services.template.common.constant.ApiHeaders;
 import com.apargo.services.template.common.exception.WhatsappCredentialsNotFoundException;
-import com.apargo.services.template.infrastructure.config.WebClientConfig;
-import com.apargo.services.template.infrastructure.config.properties.WabaServiceProperties;
+import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpStatusCode;
+import org.springframework.cloud.client.circuitbreaker.NoFallbackAvailableException;
 import org.springframework.stereotype.Component;
-import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 /**
  * Resolves WhatsApp Business Account credentials from waba-service.
@@ -39,6 +33,13 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
  * correctly attributes the failure to the upstream rather than to the
  * caller's request.
  *
+ * <h2>Feign, circuit breaker and concurrency limit</h2>
+ *
+ * The call goes through {@link WabaClient} (doc 106). An open breaker or a
+ * full concurrency limit is one more way the credential cannot be resolved
+ * right now, so it ends in the same exception; the log line names the reason.
+ * There is no fallback: an invented credential would be worse than none.
+ *
  * <h2>Logging discipline</h2>
  *
  * Nothing here logs the token, any prefix or suffix of it, or its length. A
@@ -49,21 +50,15 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 @Component
 public class WabaCredentialAdapter implements WabaCredentialPort {
 
-    private static final ParameterizedTypeReference<WabaApiEnvelope<WabaCredentialsResponse>> ENVELOPE_TYPE =
-            new ParameterizedTypeReference<>() {};
-
-    private final WebClient webClient;
-    private final WabaServiceProperties properties;
+    private final WabaClient wabaClient;
     private final WabaCredentialsMapper mapper;
     private final TemplateRoutePolicy routePolicy;
 
     public WabaCredentialAdapter(
-            @Qualifier(WebClientConfig.WABA_WEB_CLIENT) WebClient webClient,
-            WabaServiceProperties properties,
+            WabaClient wabaClient,
             WabaCredentialsMapper mapper,
             TemplateRoutePolicy routePolicy) {
-        this.webClient = webClient;
-        this.properties = properties;
+        this.wabaClient = wabaClient;
         this.mapper = mapper;
         this.routePolicy = routePolicy;
     }
@@ -100,53 +95,52 @@ public class WabaCredentialAdapter implements WabaCredentialPort {
         log.debug("Resolving WABA credentials wabaId={} organizationId={} projectId={}",
                 wabaId, tenant.organizationId(), tenant.projectId());
 
+        WabaApiEnvelope<WabaCredentialsResponse> envelope;
         try {
-            WabaApiEnvelope<WabaCredentialsResponse> envelope = webClient.get()
-                    .uri(uriBuilder -> uriBuilder
-                            .path(properties.path(WabaServiceProperties.CREDENTIALS_BY_WABA))
-                            .build(wabaId))
-                    .header(ApiHeaders.ORG_ID, String.valueOf(tenant.organizationId()))
-                    .header(ApiHeaders.PROJECT_ID, String.valueOf(tenant.projectId()))
-                    .retrieve()
-                    .onStatus(HttpStatusCode::isError, clientResponse -> clientResponse
-                            .bodyToMono(String.class)
-                            .defaultIfEmpty("")
-                            .map(body -> new WhatsappCredentialsNotFoundException(
-                                    "waba-service returned " + clientResponse.statusCode().value()
-                                            + " for wabaId=" + wabaId + ": " + body)))
-                    .bodyToMono(ENVELOPE_TYPE)
-                    .block();
-
-            // waba-service wraps the payload in the API Standard envelope;
-            // the credential itself lives under "data".
-            if (envelope == null || !envelope.succeeded()) {
-                throw new WhatsappCredentialsNotFoundException(
-                        "waba-service returned an unsuccessful envelope for wabaId=" + wabaId
-                                + (envelope == null ? " (empty body)"
-                                        : " code=" + envelope.getCode() + " message=" + envelope.getMessage()));
-            }
-            WabaCredentialsResponse response = envelope.getData();
-
-            if (response == null || response.getAccessToken() == null || response.getAccessToken().isBlank()) {
-                throw new WhatsappCredentialsNotFoundException(
-                        "waba-service returned no usable access token for wabaId=" + wabaId);
-            }
-
-            log.debug("Resolved WABA credentials wabaId={} provider={}", wabaId, response.getProvider());
-            return response;
-
-        } catch (WhatsappCredentialsNotFoundException ex) {
-            // Already carries the upstream status and body - do not re-wrap.
-            throw ex;
-        } catch (WebClientResponseException ex) {
-            log.error("waba-service HTTP error wabaId={} status={}", wabaId, ex.getStatusCode().value(), ex);
-            throw new WhatsappCredentialsNotFoundException(
-                    "waba-service call failed for wabaId=" + wabaId
-                            + " (HTTP " + ex.getStatusCode().value() + ")");
-        } catch (Exception ex) {
-            log.error("Unexpected error resolving WABA credentials wabaId={}", wabaId, ex);
-            throw new WhatsappCredentialsNotFoundException(
-                    "Unexpected error resolving WABA credentials for wabaId=" + wabaId);
+            envelope = wabaClient.credentialsByWaba(wabaId, tenant.organizationId(), tenant.projectId());
+        } catch (RuntimeException ex) {
+            throw translate(wabaId, unwrap(ex));
         }
+
+        // waba-service wraps the payload in the API Standard envelope;
+        // the credential itself lives under "data".
+        if (envelope == null || !envelope.succeeded()) {
+            throw new WhatsappCredentialsNotFoundException(
+                    "waba-service returned an unsuccessful envelope for wabaId=" + wabaId
+                            + (envelope == null ? " (empty body)"
+                                    : " code=" + envelope.getCode() + " message=" + envelope.getMessage()));
+        }
+        WabaCredentialsResponse response = envelope.getData();
+
+        if (response == null || response.getAccessToken() == null || response.getAccessToken().isBlank()) {
+            throw new WhatsappCredentialsNotFoundException(
+                    "waba-service returned no usable access token for wabaId=" + wabaId);
+        }
+
+        log.debug("Resolved WABA credentials wabaId={} provider={}", wabaId, response.getProvider());
+        return response;
+    }
+
+    /**
+     * Every failure becomes {@link WhatsappCredentialsNotFoundException}, with the same message as
+     * before the move to Feign. An error status keeps waba's status and body in the message; anything
+     * else (no connection, timeout, cut-off or unreadable response, open breaker, full limit) is
+     * "unexpected", and only the log line says which.
+     */
+    private WhatsappCredentialsNotFoundException translate(String wabaId, Throwable cause) {
+        if (cause instanceof FeignException feign && feign.status() >= 400) {
+            log.warn("waba-service responded {} for wabaId={}", feign.status(), wabaId);
+            return new WhatsappCredentialsNotFoundException(
+                    "waba-service returned " + feign.status() + " for wabaId=" + wabaId + ": " + feign.contentUTF8());
+        }
+        log.error("Unexpected error resolving WABA credentials wabaId={} reason={}",
+                wabaId, cause.getClass().getSimpleName(), cause);
+        return new WhatsappCredentialsNotFoundException(
+                "Unexpected error resolving WABA credentials for wabaId=" + wabaId);
+    }
+
+    /** With the circuit breaker on, the real error is inside {@link NoFallbackAvailableException}. */
+    private static Throwable unwrap(RuntimeException ex) {
+        return ex instanceof NoFallbackAvailableException && ex.getCause() != null ? ex.getCause() : ex;
     }
 }
