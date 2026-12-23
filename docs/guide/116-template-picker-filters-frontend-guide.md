@@ -1,6 +1,6 @@
 # Template picker: show only templates that can be used
 
-**For:** the frontend developer (Opt-in / Opt-out acknowledgement picker, a number's own acknowledgement settings). **Status:** live on dev. **Date:** 2026-12-23.
+**For:** the frontend developer (Opt-in / Opt-out acknowledgement picker, welcome / off-hours picker, and the same on a number's own settings). **Status:** live on dev. **Date:** 2026-12-23.
 
 The picker keeps using the template list, with two new filters. Each row also says whether the template needs anything filled in.
 
@@ -27,6 +27,8 @@ All the existing params (`status`, `category`, `search`, `page`, `size`, `sort`,
 |---|---|
 | Opt-in / Opt-out page | `status=APPROVED&needsInput=false` |
 | A number's own acknowledgements | `status=APPROVED&needsInput=false&wabaPhoneNumberId=<number id>` |
+| Live Chat page: welcome / off-hours | `status=APPROVED&needsInput=false` |
+| A number's own Live Chat: welcome / off-hours | `status=APPROVED&needsInput=false&wabaPhoneNumberId=<number id>` |
 
 Also hide templates with `category: "AUTHENTICATION"`: they always need a code.
 
