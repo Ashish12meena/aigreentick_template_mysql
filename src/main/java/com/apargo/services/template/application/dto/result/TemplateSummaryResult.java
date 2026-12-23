@@ -34,4 +34,9 @@ public class TemplateSummaryResult {
     private Boolean clickTracking;
     /** Doc 84: the template's click-tracking short links. Null when not loaded. */
     private List<ShortLinkResult> shortLinks;
+
+    /** The template has at least one {@code {{n}}} variable. */
+    private Boolean hasVariables;
+    /** A send must fill something in: a variable, a header file or location, or carousel cards. */
+    private Boolean needsInput;
 }

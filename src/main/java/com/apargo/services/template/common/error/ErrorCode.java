@@ -60,6 +60,8 @@ public enum ErrorCode {
     SYSTEM_TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND),
     /** A library template with the same name and language already exists. */
     SYSTEM_TEMPLATE_ALREADY_EXISTS(HttpStatus.CONFLICT),
+    /** The business number is not one the calling project may use. Same code as messaging-service. */
+    PHONE_NUMBER_NOT_IN_PROJECT(HttpStatus.NOT_FOUND),
     /** waba-service could not supply a usable Meta access token. */
     WABA_CREDENTIALS_UNAVAILABLE(HttpStatus.BAD_GATEWAY),
     /** Meta or storage-service failed the media upload. */

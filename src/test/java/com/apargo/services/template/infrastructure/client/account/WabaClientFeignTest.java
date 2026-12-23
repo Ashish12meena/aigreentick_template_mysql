@@ -2,6 +2,9 @@ package com.apargo.services.template.infrastructure.client.account;
 
 import com.apargo.services.template.application.dto.TenantScope;
 import com.apargo.services.template.application.dto.client.TemplateInsightsAccess;
+import com.apargo.services.template.common.error.ErrorCode;
+import com.apargo.services.template.common.exception.ExternalServiceException;
+import com.apargo.services.template.common.exception.ResourceNotFoundException;
 import com.apargo.services.template.common.exception.WhatsappCredentialsNotFoundException;
 import com.apargo.services.template.infrastructure.config.FeignConfig;
 import com.apargo.services.template.infrastructure.config.properties.InternalApiProperties;
@@ -86,6 +89,9 @@ class WabaClientFeignTest {
     private WabaCredentialAdapter adapter;
 
     @Autowired
+    private WabaNumberDirectoryAdapter numbers;
+
+    @Autowired
     private Resilience4JCircuitBreakerFactory breakers;
 
     @MockitoBean
@@ -100,7 +106,8 @@ class WabaClientFeignTest {
             KafkaAutoConfiguration.class,
     })
     @EnableConfigurationProperties({WabaServiceProperties.class, InternalApiProperties.class})
-    @Import({FeignConfig.class, WabaCredentialAdapter.class, WabaCredentialsMapper.class})
+    @Import({FeignConfig.class, WabaCredentialAdapter.class, WabaCredentialsMapper.class,
+            WabaNumberDirectoryAdapter.class})
     static class FeignOnly {
     }
 
@@ -356,6 +363,76 @@ class WabaClientFeignTest {
         } finally {
             callers.shutdownNow();
         }
+    }
+
+    // ---------------------------------------------------------------- a number's WABA (template list filter)
+
+    private static final String NUMBER_JSON = """
+            {"success":true,"data":{"id":12,"organizationId":5,"projectIds":[798,800],"wabaAccountId":42,
+              "displayPhoneNumber":"+91 98765 00000"}}""";
+    private static final String ACCOUNT_JSON = """
+            {"success":true,"data":{"id":42,"organizationId":5,"wabaId":"WABA1","status":"ACTIVE"}}""";
+
+    private static void numberAndAccount(String number, int accountStatus, String account) {
+        RESPONDER.set(exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            if (path.startsWith("/internal/v1/waba-phone-numbers/")) {
+                respond(exchange, 200, number);
+            } else {
+                respond(exchange, accountStatus, account);
+            }
+        });
+    }
+
+    @Test
+    void aNumbersWabaIsTheAccountsMetaIdInTwoOrgScopedCalls() {
+        numberAndAccount(NUMBER_JSON, 200, ACCOUNT_JSON);
+
+        assertThat(numbers.wabaIdOfNumber(12L, TENANT)).isEqualTo("WABA1");
+
+        assertThat(RECEIVED).extracting(Received::path)
+                .containsExactly("/internal/v1/waba-phone-numbers/12", "/internal/v1/waba-accounts/42");
+        assertThat(RECEIVED).allSatisfy(call -> {
+            assertThat(call.header("X-Org-Id")).isEqualTo("5");
+            assertThat(call.header("X-Internal-Api-Key")).isEqualTo("waba-key-for-this-test");
+        });
+    }
+
+    @Test
+    void aNumberTheProjectMayNotUseIsNotInProjectAndTheAccountIsNotAsked() {
+        numberAndAccount(NUMBER_JSON.replace("[798,800]", "[800]"), 200, ACCOUNT_JSON);
+
+        assertThatThrownBy(() -> numbers.wabaIdOfNumber(12L, TENANT))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(e -> assertThat(((ResourceNotFoundException) e).getErrorCode())
+                        .isEqualTo(ErrorCode.PHONE_NUMBER_NOT_IN_PROJECT));
+        assertThat(RECEIVED).hasSize(1);
+    }
+
+    @Test
+    void anotherOrganisationsNumberIsNotInProject() {
+        numberAndAccount(NUMBER_JSON.replace("\"organizationId\":5", "\"organizationId\":6"), 200, ACCOUNT_JSON);
+
+        assertThatThrownBy(() -> numbers.wabaIdOfNumber(12L, TENANT))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void aNumberWabaDoesNotKnowIsNotInProject() {
+        RESPONDER.set(exchange -> respond(exchange, 404, "{\"code\":\"NOT_FOUND\"}"));
+
+        assertThatThrownBy(() -> numbers.wabaIdOfNumber(12L, TENANT))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Business number 12 is not in this project");
+    }
+
+    @Test
+    void aWabaFailureIsADependencyFailureNotANotFound() {
+        numberAndAccount(NUMBER_JSON, 500, "{}");
+
+        assertThatThrownBy(() -> numbers.wabaIdOfNumber(12L, TENANT))
+                .isInstanceOf(ExternalServiceException.class)
+                .hasMessage("waba-service could not look up business number 12");
     }
 
     // ---------------------------------------------------------------- the stand-in waba-service

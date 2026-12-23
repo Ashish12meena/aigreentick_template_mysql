@@ -25,4 +25,16 @@ public interface WabaClient {
             @PathVariable("wabaId") String wabaId,
             @RequestHeader(ApiHeaders.ORG_ID) Long organizationId,
             @RequestHeader(ApiHeaders.PROJECT_ID) Long projectId);
+
+    /** {@code GET /internal/v1/waba-phone-numbers/{id}}: org-scoped, 404 for another org's number. */
+    @GetMapping(value = "${waba-service.paths.phone-number-by-id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    WabaApiEnvelope<WabaPhoneNumberRefResponse> phoneNumberById(
+            @PathVariable("id") Long id,
+            @RequestHeader(ApiHeaders.ORG_ID) Long organizationId);
+
+    /** {@code GET /internal/v1/waba-accounts/{id}}: org-scoped, 404 for another org's account. */
+    @GetMapping(value = "${waba-service.paths.waba-account-by-id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    WabaApiEnvelope<WabaAccountRefResponse> wabaAccountById(
+            @PathVariable("id") Long id,
+            @RequestHeader(ApiHeaders.ORG_ID) Long organizationId);
 }

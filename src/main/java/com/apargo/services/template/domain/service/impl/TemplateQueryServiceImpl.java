@@ -63,10 +63,10 @@ public class TemplateQueryServiceImpl implements TemplateQueryService {
     @Override
     public Page<WhatsappTemplate> listByProject(
             Long projectId, TemplateStatus status, TemplateCategory category,
-            String search, int page, int size, String sortBy, String sortDir) {
+            String search, String wabaId, Boolean needsInput, int page, int size, String sortBy, String sortDir) {
 
-        return queryRepo.findAllByFilters(
-                projectId, status, category, search, PageRequest.of(page, size, stableSort(sortBy, sortDir)));
+        return queryRepo.findAllByFilters(projectId, status, category, search, wabaId, needsInput,
+                PageRequest.of(page, size, stableSort(sortBy, sortDir)));
     }
 
     @Override

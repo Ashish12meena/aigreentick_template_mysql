@@ -7,6 +7,8 @@ import lombok.ToString;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
+import com.apargo.services.template.domain.enums.ComponentFormat;
+import com.apargo.services.template.domain.enums.ComponentType;
 import com.apargo.services.template.domain.enums.TemplateCategory;
 import com.apargo.services.template.domain.enums.TemplateQualityRating;
 import com.apargo.services.template.domain.enums.TemplateStatus;
@@ -113,10 +115,14 @@ public class WhatsappTemplate {
                     + "AND status NOT IN ('DRAFT','FAILED') THEN 1 ELSE NULL END) STORED")
     private Byte liveFlag;
 
+    /** Batch-fetched because the template list reads it for every row on a page ({@link #needsInput()}). */
     @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, orphanRemoval = true)
+    @org.hibernate.annotations.BatchSize(size = 50)
     private List<WhatsappTemplateComponent> components = new ArrayList<>();
 
+    /** Batch-fetched because the template list reads it for every row on a page ({@link #hasVariables()}). */
     @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, orphanRemoval = true)
+    @org.hibernate.annotations.BatchSize(size = 50)
     private List<WhatsappTemplateVariable> variables = new ArrayList<>();
 
     /**
@@ -168,5 +174,31 @@ public class WhatsappTemplate {
     /** True when at least one URL button carries a click-tracking short link (doc 84). */
     public boolean isClickTracked() {
         return shortLinks != null && !shortLinks.isEmpty();
+    }
+
+    /** Header formats whose value (a file or a location) is given at send time. */
+    public static final java.util.Set<ComponentFormat> MEDIA_HEADER_FORMATS = java.util.EnumSet.of(
+            ComponentFormat.IMAGE, ComponentFormat.VIDEO, ComponentFormat.DOCUMENT, ComponentFormat.LOCATION);
+
+    /** True when the template has at least one {@code {{n}}} variable to fill in at send time. */
+    public boolean hasVariables() {
+        return variables != null && !variables.isEmpty();
+    }
+
+    /**
+     * True when a send must fill something in: a variable, a header file or location, or carousel
+     * cards. A template without any can be sent as it is, e.g. as an opt-in / opt-out
+     * acknowledgement. Same rule as messaging-service's acknowledgement check
+     * ({@code AutoReplyReferenceCheck}); {@code WhatsappTemplateQueryRepository.findAllByFilters}
+     * filters on it in SQL, so the three must agree.
+     */
+    public boolean needsInput() {
+        if (hasVariables()) {
+            return true;
+        }
+        return components != null && components.stream().anyMatch(c ->
+                c.getComponentType() == ComponentType.CAROUSEL
+                        || (c.getComponentType() == ComponentType.HEADER
+                        && MEDIA_HEADER_FORMATS.contains(c.getFormat())));
     }
 }

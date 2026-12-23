@@ -28,6 +28,8 @@ public class TemplateResultMapper {
                 .updatedAt(t.getUpdatedAt())
                 .clickTracking(t.isClickTracked())
                 .shortLinks(ShortLinkResult.listOf(t.getShortLinks()))
+                .hasVariables(t.hasVariables())
+                .needsInput(t.needsInput())
                 .build();
     }
 

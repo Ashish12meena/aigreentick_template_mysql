@@ -63,6 +63,12 @@ public class WabaServiceProperties {
      */
     public static final String CREDENTIALS_BY_WABA = "credentials-by-waba";
 
+    /** Route key for a business number by platform id: {@code /internal/v1/waba-phone-numbers/{id}}. */
+    public static final String PHONE_NUMBER_BY_ID = "phone-number-by-id";
+
+    /** Route key for a WABA account by platform id: {@code /internal/v1/waba-accounts/{id}}. */
+    public static final String WABA_ACCOUNT_BY_ID = "waba-account-by-id";
+
     /**
      * Resolves a named path.
      *
@@ -83,5 +89,7 @@ public class WabaServiceProperties {
         // Touch every required key now so a misconfiguration fails the
         // deployment rather than the first template create that needs it.
         path(CREDENTIALS_BY_WABA);
+        path(PHONE_NUMBER_BY_ID);
+        path(WABA_ACCOUNT_BY_ID);
     }
 }

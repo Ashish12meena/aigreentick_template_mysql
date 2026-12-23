@@ -9,6 +9,7 @@ import com.apargo.services.template.api.response.common.PageResponse;
 import com.apargo.services.template.api.response.common.Responses;
 import com.apargo.services.template.api.validation.OneOf;
 import com.apargo.services.template.application.dto.result.TemplateDetailResult;
+import com.apargo.services.template.application.dto.query.TemplateListQuery;
 import com.apargo.services.template.application.dto.result.TemplateSummaryResult;
 import com.apargo.services.template.application.port.in.GetTemplateUseCase;
 import com.apargo.services.template.common.constant.ApiHeaders;
@@ -88,6 +89,16 @@ public class DeveloperTemplateController {
             @Parameter(description = "Free-text search on template name", example = "order_update")
             @RequestParam(required = false) String search,
 
+            @Parameter(description = "Only templates this business number can send: those of its WhatsApp "
+                    + "Business Account (platform number id). 404 PHONE_NUMBER_NOT_IN_PROJECT for a number the "
+                    + "project may not use", example = "12")
+            @RequestParam(required = false) @Positive Long wabaPhoneNumberId,
+
+            @Parameter(description = "false: only templates that can be sent as they are (no variable, header "
+                    + "file or location, or carousel), e.g. for an acknowledgement picker; true: only those "
+                    + "that need something filled in", example = "false")
+            @RequestParam(required = false) Boolean needsInput,
+
             @Parameter(description = "Page number, starting at 0", example = "0")
             @RequestParam(defaultValue = TemplateConstants.Defaults.PAGE) @Min(0) int page,
 
@@ -107,8 +118,8 @@ public class DeveloperTemplateController {
         log.info("Developer API template list organizationId={} projectId={} status={} category={} page={} size={}",
                 organizationId, projectId, status, category, page, size);
 
-        Page<TemplateSummaryResult> results = getTemplateUseCase.list(
-                projectId, status, category, search, page, size, sort, order);
+        Page<TemplateSummaryResult> results = getTemplateUseCase.list(new TemplateListQuery(organizationId,
+                projectId, status, category, search, wabaPhoneNumberId, needsInput, page, size, sort, order));
         return Responses.ok(TemplateConstants.Messages.TEMPLATES_FETCHED,
                 templateResponseMapper.toPageResponse(results));
     }

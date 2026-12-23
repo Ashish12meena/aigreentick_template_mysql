@@ -13,6 +13,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import com.apargo.services.template.domain.enums.ComponentFormat;
+import com.apargo.services.template.domain.enums.ComponentType;
 import com.apargo.services.template.domain.enums.TemplateCategory;
 import com.apargo.services.template.domain.enums.TemplateStatus;
 import com.apargo.services.template.domain.model.WhatsappTemplate;
@@ -42,19 +44,52 @@ public interface WhatsappTemplateQueryRepository extends JpaRepository<WhatsappT
 
         // ── Paginated listing with filters ──
 
+        /**
+         * The template list. {@code needsInput} is {@link WhatsappTemplate#needsInput()} in SQL: a
+         * variable, a header of a {@code mediaHeaderFormats} format, or a carousel. Null = no
+         * condition. {@code wabaId} (Meta's) narrows to one WABA; null = every WABA of the project.
+         */
         @Query("""
                         SELECT t FROM WhatsappTemplate t
                         WHERE t.projectId = :projectId
                           AND (:status IS NULL OR t.status = :status)
                           AND (:category IS NULL OR t.category = :category)
                           AND (:search IS NULL OR LOWER(t.name) LIKE LOWER(CONCAT('%', :search, '%')))
+                          AND (:wabaId IS NULL OR t.wabaId = :wabaId)
+                          AND (:needsInput IS NULL
+                               OR (:needsInput = TRUE AND (
+                                     EXISTS (SELECT 1 FROM WhatsappTemplateVariable v WHERE v.template = t)
+                                     OR EXISTS (SELECT 1 FROM WhatsappTemplateComponent c WHERE c.template = t
+                                                AND (c.componentType = :carousel
+                                                     OR (c.componentType = :header
+                                                         AND c.format IN :mediaHeaderFormats)))))
+                               OR (:needsInput = FALSE
+                                   AND NOT EXISTS (SELECT 1 FROM WhatsappTemplateVariable v WHERE v.template = t)
+                                   AND NOT EXISTS (SELECT 1 FROM WhatsappTemplateComponent c WHERE c.template = t
+                                                   AND (c.componentType = :carousel
+                                                        OR (c.componentType = :header
+                                                            AND c.format IN :mediaHeaderFormats)))))
                         """)
         Page<WhatsappTemplate> findAllByFilters(
                         @Param("projectId") Long projectId,
                         @Param("status") TemplateStatus status,
                         @Param("category") TemplateCategory category,
                         @Param("search") String search,
+                        @Param("wabaId") String wabaId,
+                        @Param("needsInput") Boolean needsInput,
+                        @Param("carousel") ComponentType carousel,
+                        @Param("header") ComponentType header,
+                        @Param("mediaHeaderFormats") Collection<ComponentFormat> mediaHeaderFormats,
                         Pageable pageable);
+
+        /** {@link #findAllByFilters} with the {@code needsInput} rule's constants filled in. */
+        default Page<WhatsappTemplate> findAllByFilters(
+                        Long projectId, TemplateStatus status, TemplateCategory category, String search,
+                        String wabaId, Boolean needsInput, Pageable pageable) {
+                return findAllByFilters(projectId, status, category, search, wabaId, needsInput,
+                                ComponentType.CAROUSEL, ComponentType.HEADER,
+                                WhatsappTemplate.MEDIA_HEADER_FORMATS, pageable);
+        }
 
         // ── Sync-related lookups ──
 

@@ -27,6 +27,8 @@ public class TemplateResponseMapper {
                 .updatedAt(r.getUpdatedAt())
                 .clickTracking(r.getClickTracking())
                 .shortLinks(ShortLinkResponseDto.listOf(r.getShortLinks()))
+                .hasVariables(r.getHasVariables())
+                .needsInput(r.getNeedsInput())
                 .build();
     }
 

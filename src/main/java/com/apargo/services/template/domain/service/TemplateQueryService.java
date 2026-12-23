@@ -23,9 +23,13 @@ public interface TemplateQueryService {
 
     WhatsappTemplate getDraftByIdAndProject(Long id, Long projectId);
 
+    /**
+     * @param wabaId     Meta's WABA id, or null for every WABA of the project
+     * @param needsInput see {@link WhatsappTemplate#needsInput()}; null = no condition
+     */
     Page<WhatsappTemplate> listByProject(
             Long projectId, TemplateStatus status, TemplateCategory category,
-            String search, int page, int size, String sortBy, String sortDir);
+            String search, String wabaId, Boolean needsInput, int page, int size, String sortBy, String sortDir);
 
     /** True if another LIVE template (not DRAFT / FAILED / deleted) uses this name on the WABA. */
     boolean existsLive(String wabaId, String name, String language, Long excludeTemplateId);

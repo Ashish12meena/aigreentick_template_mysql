@@ -198,6 +198,8 @@ waba-service:
   read-timeout: ${WABA_READ_TIMEOUT_MS:10000}
   paths:
     credentials-by-waba: ${WABA_CREDENTIALS_PATH:/internal/v1/waba-credentials/by-waba/{wabaId}}
+    phone-number-by-id: ${WABA_PHONE_NUMBER_PATH:/internal/v1/waba-phone-numbers/{id}}
+    waba-account-by-id: ${WABA_ACCOUNT_PATH:/internal/v1/waba-accounts/{id}}
 
 media-service:
   # The Eureka service name, not a host. The load balancer replaces it with a running copy.

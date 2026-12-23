@@ -1,5 +1,6 @@
 package com.apargo.services.template.application.port.in;
 
+import com.apargo.services.template.application.dto.query.TemplateListQuery;
 import org.springframework.data.domain.Page;
 
 import com.apargo.services.template.application.dto.result.TemplateDetailResult;
@@ -25,7 +26,11 @@ public interface GetTemplateUseCase {
 
     TemplateDetailResult getByNameAndLanguage(Long projectId, String name, String language, String wabaId);
 
-    Page<TemplateSummaryResult> list(
-            Long projectId, TemplateStatus status, TemplateCategory category,
-            String search, int page, int size, String sortBy, String sortDir);
+    /**
+     * @throws com.apargo.services.template.common.exception.ResourceNotFoundException
+     *         PHONE_NUMBER_NOT_IN_PROJECT for a {@code wabaPhoneNumberId} the project may not use
+     * @throws com.apargo.services.template.common.exception.ExternalServiceException when
+     *         waba-service could not resolve the number
+     */
+    Page<TemplateSummaryResult> list(TemplateListQuery query);
 }

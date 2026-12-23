@@ -15,6 +15,7 @@ import com.apargo.services.template.api.response.media.ResumableMediaUploadRespo
 import com.apargo.services.template.api.validation.OneOf;
 import com.apargo.services.template.application.dto.result.TemplateDetailResult;
 import com.apargo.services.template.application.dto.result.TemplateResult;
+import com.apargo.services.template.application.dto.query.TemplateListQuery;
 import com.apargo.services.template.application.dto.result.TemplateSummaryResult;
 import com.apargo.services.template.application.port.in.CreateTemplateUseCase;
 import com.apargo.services.template.application.port.in.DeleteTemplateUseCase;
@@ -198,10 +199,17 @@ public class TemplateController {
     @Operation(summary = "List templates",
             description = "Page-based list for the calling project. Sortable by createdAt, updatedAt, name, "
                     + "status, category, language; ties are broken by id so paging is stable. "
-                    + "A page past the end returns 200 with items: [].")
+                    + "A page past the end returns 200 with items: []. Each row says whether the template "
+                    + "hasVariables and whether it needsInput (variable, header file or location, carousel). "
+                    + "For an acknowledgement picker: status=APPROVED&needsInput=false, plus "
+                    + "wabaPhoneNumberId on a number's own settings.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Page of templates (data = {items, pagination})"),
-            @ApiResponse(responseCode = "422", description = "VALIDATION_FAILED: invalid page, size, sort, order or filter")
+            @ApiResponse(responseCode = "404", description = "PHONE_NUMBER_NOT_IN_PROJECT: wabaPhoneNumberId is not "
+                    + "a number of this project"),
+            @ApiResponse(responseCode = "422", description = "VALIDATION_FAILED: invalid page, size, sort, order or filter"),
+            @ApiResponse(responseCode = "502", description = "DEPENDENCY_FAILURE: waba-service could not resolve "
+                    + "wabaPhoneNumberId")
     })
     public ResponseEntity<ApiEnvelope<PageResponse<TemplateResponseDto>>> list(
             @Parameter(description = "Organization identifier", example = "55", required = true)
@@ -219,6 +227,16 @@ public class TemplateController {
             @Parameter(description = "Free-text search on template name", example = "welcome_offer")
             @RequestParam(required = false) String search,
 
+            @Parameter(description = "Only templates this business number can send: those of its WhatsApp "
+                    + "Business Account (platform number id). 404 PHONE_NUMBER_NOT_IN_PROJECT for a number the "
+                    + "project may not use", example = "12")
+            @RequestParam(required = false) @Positive Long wabaPhoneNumberId,
+
+            @Parameter(description = "false: only templates that can be sent as they are (no variable, header "
+                    + "file or location, or carousel), e.g. for an acknowledgement picker; true: only those "
+                    + "that need something filled in", example = "false")
+            @RequestParam(required = false) Boolean needsInput,
+
             @Parameter(description = "Page number, starting at 0", example = "0")
             @RequestParam(defaultValue = TemplateConstants.Defaults.PAGE) @Min(0) int page,
 
@@ -235,11 +253,12 @@ public class TemplateController {
             @RequestParam(defaultValue = TemplateConstants.Defaults.ORDER)
             @OneOf(value = {"asc", "desc"}, ignoreCase = true) String order) {
 
-        log.info("List templates organizationId={} projectId={} status={} category={} page={} size={} sort={} order={}",
-                organizationId, projectId, status, category, page, size, sort, order);
+        log.info("List templates organizationId={} projectId={} status={} category={} wabaPhoneNumberId={} "
+                        + "needsInput={} page={} size={} sort={} order={}",
+                organizationId, projectId, status, category, wabaPhoneNumberId, needsInput, page, size, sort, order);
 
-        Page<TemplateSummaryResult> results = getTemplateUseCase.list(
-                projectId, status, category, search, page, size, sort, order);
+        Page<TemplateSummaryResult> results = getTemplateUseCase.list(new TemplateListQuery(organizationId,
+                projectId, status, category, search, wabaPhoneNumberId, needsInput, page, size, sort, order));
 
         return Responses.ok(TemplateConstants.Messages.TEMPLATES_FETCHED,
                 templateResponseMapper.toPageResponse(results));
