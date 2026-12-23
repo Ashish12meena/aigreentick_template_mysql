@@ -88,6 +88,15 @@ public final class ApiPaths {
     /** Template Library maintenance (create / update). Never exposed through the gateway. */
     public static final String INTERNAL_TEMPLATE_LIBRARY = INTERNAL_V1 + "/template-library";
 
+    /**
+     * The public developer API's templates (doc 114). Under its own prefix because only Node
+     * developer-service's key opens it, and that key opens nothing else (InternalApiAuthFilter).
+     */
+    public static final String INTERNAL_DEVELOPER = INTERNAL_V1 + "/developer";
+
+    /** Templates for the developer API, relative to nothing (absolute). */
+    public static final String DEVELOPER_TEMPLATES = INTERNAL_DEVELOPER + "/templates";
+
     private ApiPaths() {
     }
 

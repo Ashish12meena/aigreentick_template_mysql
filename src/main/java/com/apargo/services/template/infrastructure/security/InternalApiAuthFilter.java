@@ -1,6 +1,7 @@
 package com.apargo.services.template.infrastructure.security;
 
 import com.apargo.services.template.api.response.common.ApiEnvelope;
+import com.apargo.services.template.common.constant.ApiPaths;
 import com.apargo.services.template.common.constant.InternalHeaders;
 import com.apargo.services.template.common.error.ErrorCode;
 import com.apargo.services.template.infrastructure.config.properties.InternalApiProperties;
@@ -48,6 +49,12 @@ import java.util.List;
  *   <li>This filter, on a rotatable shared secret.</li>
  *   <li>Per-request tenant scoping in the use cases.</li>
  * </ol>
+ *
+ * <h2>The developer API's prefix</h2>
+ *
+ * {@code /internal/v1/developer/**} (doc 114) takes Node developer-service's own key
+ * ({@code internal.api.developer-api-key}) and nothing else, and that key opens no other path. The
+ * public developer API acts for customers, so it must not share a key with the services.
  *
  * <h2>Upgrade path</h2>
  *
@@ -99,9 +106,20 @@ public class InternalApiAuthFilter extends OncePerRequestFilter {
         if (presented == null) {
             return false;
         }
+        // The developer API's prefix takes developer-service's own key and only that; the shared
+        // key does not open it, and the developer key opens nothing else (doc 114 D2).
+        String expected = isDeveloperPath(request) ? properties.getDeveloperApiKey() : properties.getApiKey();
+        if (expected == null || expected.isBlank()) {
+            return false;
+        }
         return MessageDigest.isEqual(
                 presented.getBytes(StandardCharsets.UTF_8),
-                properties.getApiKey().getBytes(StandardCharsets.UTF_8));
+                expected.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static boolean isDeveloperPath(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        return uri.equals(ApiPaths.INTERNAL_DEVELOPER) || uri.startsWith(ApiPaths.INTERNAL_DEVELOPER + "/");
     }
 
     /**

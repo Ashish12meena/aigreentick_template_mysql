@@ -41,6 +41,13 @@ public class InternalApiProperties {
     private String apiKey;
 
     /**
+     * The key of Node developer-service, the public developer API (doc 114). It opens
+     * {@link ApiPaths#INTERNAL_DEVELOPER}/** and nothing else, and the shared {@link #apiKey} does not
+     * open that prefix. Blank = the developer API is refused here (while auth is enabled).
+     */
+    private String developerApiKey;
+
+    /**
      * Defaults to true. Setting this false leaves the internal surface
      * unauthenticated — local development only.
      */
@@ -61,6 +68,18 @@ public class InternalApiProperties {
             throw new IllegalStateException(
                     "internal.api.api-key must be at least " + MIN_KEY_LENGTH
                             + " characters; got " + apiKey.length() + ".");
+        }
+        if (developerApiKey != null && !developerApiKey.isBlank()) {
+            if (developerApiKey.length() < MIN_KEY_LENGTH) {
+                throw new IllegalStateException(
+                        "internal.api.developer-api-key must be at least " + MIN_KEY_LENGTH
+                                + " characters; got " + developerApiKey.length() + ".");
+            }
+            if (developerApiKey.equals(apiKey)) {
+                throw new IllegalStateException(
+                        "internal.api.developer-api-key must differ from internal.api.api-key: the "
+                                + "developer key may open only " + ApiPaths.INTERNAL_DEVELOPER + "/**.");
+            }
         }
         if (!authEnabled) {
             log.warn("internal.api.auth-enabled=false - {}/** is UNAUTHENTICATED. "

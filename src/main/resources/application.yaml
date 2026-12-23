@@ -171,6 +171,10 @@ internal:
     path-prefix: /internal
     api-key: ${INTERNAL_API_KEY:A7kP9xLm2Qv8Rt4Zs6Nc1Wy5Hd3Jf0B2}
     auth-enabled: ${INTERNAL_API_AUTH_ENABLED:false}
+    # Node developer-service's own key (doc 114): opens /internal/v1/developer/** only, where the
+    # shared api-key above is refused. At least 32 characters and different from api-key. Same
+    # variable as messaging's and contact's developer-service key. Blank = developer API refused.
+    developer-api-key: ${INTERNAL_API_KEY_DEVELOPER:}
 
 # ----------------------------------------------------------------------------
 # Upstreams
