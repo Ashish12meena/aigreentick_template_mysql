@@ -16,7 +16,9 @@ import java.util.Set;
 public interface AdminTemplateAnalyticsUseCase {
 
     String SORT_SUBMITTED = "submitted";
-    Set<String> SORTS = Set.of(SORT_SUBMITTED, "approved", "rejected");
+    /** A row without an approval rate is last in either order. */
+    Set<String> SORTS = Set.of(SORT_SUBMITTED, "approved", "rejected", "failed", "paused", "disabled",
+            "approvalRate");
 
     /** Which list is ranked: {@code byOrganization} or {@code byProject}. */
     enum Ranking {
@@ -29,10 +31,33 @@ public interface AdminTemplateAnalyticsUseCase {
      * @param ranking    the list to return
      * @param sort       {@link #SORTS}; orders the ranking
      * @param descending largest first when true
+     * @param filter     which rows of the ranking are listed
      */
     AdminApprovalReport approvals(String period, LocalDate from, LocalDate to, String timezone,
                                   ReportScope scope, Ranking ranking, String sort, boolean descending,
-                                  int page, int size);
+                                  int page, int size, ApprovalFilter filter);
+
+    /** With every row of the ranking. */
+    default AdminApprovalReport approvals(String period, LocalDate from, LocalDate to, String timezone,
+                                          ReportScope scope, Ranking ranking, String sort, boolean descending,
+                                          int page, int size) {
+        return approvals(period, from, to, timezone, scope, ranking, sort, descending, page, size,
+                ApprovalFilter.NONE);
+    }
+
+    /**
+     * Which rows of the ranking are listed. It never changes totals, comparison, series or the reasons.
+     *
+     * @param hasRejected     true for rows with a rejection, false for rows without; null for both
+     * @param hasFailed       the same for requests Meta refused outright
+     * @param minApprovalRate lowest approval rate. A row without a decision has none and is left out when either
+     *                        rate is given
+     * @param maxApprovalRate highest approval rate
+     */
+    record ApprovalFilter(Boolean hasRejected, Boolean hasFailed, Double minApprovalRate, Double maxApprovalRate) {
+
+        public static final ApprovalFilter NONE = new ApprovalFilter(null, null, null, null);
+    }
 
     /** One organization's figures in the period, from what was recorded. */
     record OrganizationApprovals(long organizationId, long submitted, long approved, long rejected, long failed,

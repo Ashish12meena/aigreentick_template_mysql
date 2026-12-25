@@ -25,4 +25,17 @@ public interface AdminTemplateAnalyticsPort {
     record StatusChange(Long organizationId, long projectId, Instant changedAt, String valueBefore,
                         String valueAfter, String reason) {
     }
+
+    /** Every rejection in {@code [from, to)}, newest first, with its template as it is now. */
+    List<Rejection> rejections(ReportScope scope, Instant from, Instant to);
+
+    /**
+     * The template fields are null when the template row is gone.
+     *
+     * @param reason      as stored: Meta's code, then ": " and its detail when it gave one
+     * @param submittedAt when it was last sent for review before this rejection; null when that was not recorded
+     */
+    record Rejection(long templateId, String templateName, String category, String language, Long organizationId,
+                     long projectId, String reason, Instant submittedAt, Instant rejectedAt) {
+    }
 }

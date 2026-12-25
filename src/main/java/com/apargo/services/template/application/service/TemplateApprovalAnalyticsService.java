@@ -142,12 +142,12 @@ public class TemplateApprovalAnalyticsService implements TemplateApprovalAnalyti
     }
 
     /** Meta's rejection reasons, most frequent first, at most {@value #TOP_REASONS}. */
+    /** By reason without the detail, which Meta writes for one template: with it, no two would count together. */
     static List<ReasonCount> reasons(List<TemplateStatusHistory> rows) {
         Map<String, Long> byReason = new LinkedHashMap<>();
         rows.stream()
                 .filter(r -> STATUS.equals(r.getChangeType()) && "REJECTED".equals(r.getValueAfter()))
-                .forEach(r -> byReason.merge(r.getReason() == null || r.getReason().isBlank()
-                        ? NO_REASON : r.getReason().trim(), 1L, Long::sum));
+                .forEach(r -> byReason.merge(RejectionReason.of(r.getReason()).reason(), 1L, Long::sum));
         return byReason.entrySet().stream()
                 .map(e -> new ReasonCount(e.getKey(), e.getValue()))
                 .sorted(Comparator.comparingLong(ReasonCount::count).reversed().thenComparing(ReasonCount::reason))

@@ -1,6 +1,7 @@
 package com.apargo.services.template.infrastructure.persistence;
 
 import com.apargo.services.template.application.port.in.ReportScope;
+import com.apargo.services.template.application.port.out.AdminTemplateAnalyticsPort.Rejection;
 import com.apargo.services.template.application.port.out.AdminTemplateAnalyticsPort.StatusChange;
 import com.apargo.services.template.domain.model.TemplateStatusHistory;
 import com.apargo.services.template.domain.repository.TemplateStatusHistoryRepository;
@@ -123,6 +124,30 @@ class AdminTemplateAnalyticsJdbcAdapterMySqlTest {
         assertThat(adapter.statusChanges(ReportScope.within(family, 9L, null), FROM, TO)).hasSize(1);
         assertThat(adapter.statusChanges(ReportScope.within(family, 8L, null), FROM, TO)).isEmpty();
         assertThat(adapter.statusChanges(ReportScope.within(family, null, 800L), FROM, TO)).isEmpty();
+    }
+
+    @Test
+    void rejectionsCarryTheirTemplateAndTheSubmissionBeforeThem() {
+        save(101, "STATUS", "2026-12-10T08:00:00Z", "DRAFT", "SUBMITTED", null);            // before the period
+        save(101, "STATUS", "2026-12-14T08:00:00Z", "SUBMITTED", "REJECTED", "INVALID_FORMAT: detail");
+        save(101, "STATUS", "2026-12-15T08:00:00Z", "REJECTED", "PENDING", null);           // edited, sent back
+        save(101, "STATUS", "2026-12-16T08:00:00.123456Z", "PENDING", "REJECTED", null);
+        save(201, 800, "STATUS", "2026-12-17T08:00:00Z", "PENDING", "REJECTED", "TAG_CONTENT_MISMATCH");  // org 8
+        save(999, "STATUS", "2026-12-18T08:00:00Z", "PENDING", "REJECTED", null);           // row gone
+        save(102, "STATUS", "2026-12-18T09:00:00Z", "SUBMITTED", "APPROVED", null);
+        save(102, "STATUS", "2026-12-21T00:00:00Z", "APPROVED", "REJECTED", null);          // at to: out
+
+        assertThat(adapter.rejections(ReportScope.system(null, null), FROM, TO)).containsExactly(
+                new Rejection(999, null, null, null, null, 798, null, null, Instant.parse("2026-12-18T08:00:00Z")),
+                new Rejection(201, "t_201", "MARKETING", "en", 8L, 800, "TAG_CONTENT_MISMATCH", null,
+                        Instant.parse("2026-12-17T08:00:00Z")),
+                new Rejection(101, "t_101", "MARKETING", "en", 5L, 798, null, Instant.parse("2026-12-15T08:00:00Z"),
+                        Instant.parse("2026-12-16T08:00:00.123456Z")),
+                new Rejection(101, "t_101", "MARKETING", "en", 5L, 798, "INVALID_FORMAT: detail",
+                        Instant.parse("2026-12-10T08:00:00Z"), Instant.parse("2026-12-14T08:00:00Z")));
+        assertThat(adapter.rejections(ReportScope.within(Set.of(5L), null, null), FROM, TO)).hasSize(2);
+        assertThat(adapter.rejections(ReportScope.within(Set.of(5L), 8L, null), FROM, TO)).isEmpty();
+        assertThat(adapter.rejections(ReportScope.system(null, 800L), FROM, TO)).hasSize(1);
     }
 
     private void template(long id, long org, long project, boolean deleted) {

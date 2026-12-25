@@ -20,7 +20,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -42,10 +41,14 @@ import java.util.stream.Collectors;
 @Service
 public class AdminTemplateAnalyticsService implements AdminTemplateAnalyticsUseCase {
 
-    private static final Map<String, ToLongFunction<ApprovalCounts>> SORT_KEYS = Map.of(
-            SORT_SUBMITTED, ApprovalCounts::submitted,
-            "approved", ApprovalCounts::approved,
-            "rejected", ApprovalCounts::rejected);
+    private static final Map<String, Function<ApprovalCounts, Double>> SORT_KEYS = Map.of(
+            SORT_SUBMITTED, c -> (double) c.submitted(),
+            "approved", c -> (double) c.approved(),
+            "rejected", c -> (double) c.rejected(),
+            "failed", c -> (double) c.failed(),
+            "paused", c -> (double) c.paused(),
+            "disabled", c -> (double) c.disabled(),
+            "approvalRate", ApprovalCounts::approvalRate);
 
     private final AdminTemplateAnalyticsPort repository;
     private final AnalyticsProperties properties;
@@ -67,8 +70,8 @@ public class AdminTemplateAnalyticsService implements AdminTemplateAnalyticsUseC
     @Transactional(readOnly = true)
     public AdminApprovalReport approvals(String period, LocalDate from, LocalDate to, String timezone,
                                          ReportScope scope, Ranking ranking, String sort,
-                                         boolean descending, int page, int size) {
-        ToLongFunction<ApprovalCounts> sortKey = SORT_KEYS.get(sort == null ? SORT_SUBMITTED : sort);
+                                         boolean descending, int page, int size, ApprovalFilter filter) {
+        Function<ApprovalCounts, Double> sortKey = SORT_KEYS.get(sort == null ? SORT_SUBMITTED : sort);
         if (sortKey == null) {
             throw new IllegalArgumentException("sort not allowed: " + sort); // the controller checks it first
         }
@@ -100,10 +103,10 @@ public class AdminTemplateAnalyticsService implements AdminTemplateAnalyticsUseC
                 window.previousFrom(), window.previousTo(),
                 TemplateApprovalAnalyticsService.counts(counted(since, window.previousFrom()), null, previousRows),
                 series, TemplateApprovalAnalyticsService.reasons(periodRows),
-                byProject ? null : ranked(inPeriod, StatusChange::organizationId, sortKey, descending, page, size,
+                byProject ? null : ranked(inPeriod, StatusChange::organizationId, sortKey, descending, page, size, filter,
                         (id, org, c) -> new OrganizationApprovals(id, c.submitted(), c.approved(), c.rejected(),
                                 c.failed(), c.paused(), c.disabled(), c.approvalRate())),
-                byProject ? ranked(inPeriod, StatusChange::projectId, sortKey, descending, page, size,
+                byProject ? ranked(inPeriod, StatusChange::projectId, sortKey, descending, page, size, filter,
                         (id, org, c) -> new ProjectApprovals(id, org, c.submitted(), c.approved(), c.rejected(),
                                 c.failed(), c.paused(), c.disabled(), c.approvalRate())) : null, now);
     }
@@ -118,19 +121,29 @@ public class AdminTemplateAnalyticsService implements AdminTemplateAnalyticsUseC
 
     /** One page of the organizations or projects ({@code id}) by {@code sortKey}, then id. */
     private static <T> RankedPage<T> ranked(List<StatusChange> inPeriod, Function<StatusChange, Long> id,
-                                            ToLongFunction<ApprovalCounts> sortKey, boolean descending,
-                                            int page, int size, Row<T> row) {
+                                            Function<ApprovalCounts, Double> sortKey, boolean descending,
+                                            int page, int size, ApprovalFilter filter, Row<T> row) {
         Map<Long, List<StatusChange>> byId = inPeriod.stream()
                 .filter(c -> c.organizationId() != null)
                 .collect(Collectors.groupingBy(id));
         List<Owner> all = new ArrayList<>();
         byId.forEach((key, list) -> all.add(new Owner(key, list.getFirst().organizationId(),
                 TemplateApprovalAnalyticsService.counts(true, null, rows(list)))));
-        Comparator<Owner> bySort = Comparator.comparingLong(o -> sortKey.applyAsLong(o.counts()));
-        all.sort((descending ? bySort.reversed() : bySort).thenComparingLong(Owner::id));
+        all.removeIf(o -> !listed(o.counts(), filter));
+        Comparator<Double> values = descending ? Comparator.reverseOrder() : Comparator.naturalOrder();
+        all.sort(Comparator.comparing((Owner o) -> sortKey.apply(o.counts()), Comparator.nullsLast(values))
+                .thenComparingLong(Owner::id));
         List<T> items = all.stream().skip((long) page * size).limit(size)
                 .map(o -> row.of(o.id(), o.organizationId(), o.counts())).toList();
         return new RankedPage<>(items, page, size, all.size());
+    }
+
+    private static boolean listed(ApprovalCounts c, ApprovalFilter f) {
+        Double rate = c.approvalRate();
+        return (f.hasRejected() == null || f.hasRejected() == c.rejected() > 0)
+                && (f.hasFailed() == null || f.hasFailed() == c.failed() > 0)
+                && (f.minApprovalRate() == null || rate != null && rate >= f.minApprovalRate())
+                && (f.maxApprovalRate() == null || rate != null && rate <= f.maxApprovalRate());
     }
 
     /** The changes as history rows, so the per-project rules read them unchanged. Never saved. */

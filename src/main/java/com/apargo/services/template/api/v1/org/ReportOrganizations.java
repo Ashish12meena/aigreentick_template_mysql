@@ -11,12 +11,12 @@ import java.util.Set;
  * sends it (an organization with its children), otherwise {@code X-Org-Id}. Never every organization:
  * without either header the request is refused.
  */
-final class ReportOrganizations {
+public final class ReportOrganizations {
 
     private ReportOrganizations() {
     }
 
-    static Set<Long> from(Long organizationId, String organizationIds) {
+    public static Set<Long> from(Long organizationId, String organizationIds) {
         if (organizationIds == null || organizationIds.isBlank()) {
             if (organizationId == null) {
                 throw new InvalidHeaderException("Missing required header '" + ApiHeaders.ORG_ID + "'");
