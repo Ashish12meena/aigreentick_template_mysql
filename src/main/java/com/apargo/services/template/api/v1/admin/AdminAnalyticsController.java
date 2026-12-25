@@ -82,7 +82,7 @@ public class AdminAnalyticsController {
             @RequestParam(defaultValue = TemplateConstants.Defaults.SIZE)
             @Min(1) @Max(TemplateConstants.Defaults.MAX_SIZE) int size) {
 
-        log.info("GET /api/v1/admin/analytics/template-approvals period={} from={} to={} organizationId={} "
+        log.info("GET /api/v1/system/analytics/template-approvals period={} from={} to={} organizationId={} "
                         + "projectId={} sort={}", period, from, to, organizationId, projectId, sort);
         return Responses.ok("Template approvals report fetched", AdminTemplateApprovalsResponse.of(
                 approvals.approvals(period, from, to, timezone, ReportScope.system(organizationId, projectId),

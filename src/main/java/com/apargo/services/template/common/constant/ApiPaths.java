@@ -72,7 +72,7 @@ public final class ApiPaths {
      * System analytics across all organizations (doc 107): no tenant headers. The gateway routes
      * it for system admins only.
      */
-    public static final String ADMIN_ANALYTICS = API_V1 + "/admin/analytics";
+    public static final String ADMIN_ANALYTICS = API_V1 + "/system/analytics";
 
     /** The same reports for organization users (doc 109): the organizations the gateway sent. */
     public static final String ORG_ANALYTICS = API_V1 + "/org/analytics";

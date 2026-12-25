@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-/** {@code GET /api/v1/admin/analytics/template-approvals} (doc 107 §4.4). */
+/** {@code GET /api/v1/system/analytics/template-approvals} (doc 107 §4.4). */
 @Schema(name = "AdminAnalyticsTemplateApprovalsResponse",
         description = "Template submissions and Meta's decisions across all organizations")
 public record AdminTemplateApprovalsResponse(
